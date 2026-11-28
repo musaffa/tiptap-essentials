@@ -186,7 +186,8 @@ export function isFromHost(element: HTMLElement, host: string | null) {
   );
 }
 
-function sourcesOf(element: HTMLElement): PictureSource[] {
+/** The formats a picture offers its image in, and the widths stored in each. */
+export function sourcesOf(element: HTMLElement): PictureSource[] {
   if (element.tagName !== 'PICTURE') {
     return [];
   }

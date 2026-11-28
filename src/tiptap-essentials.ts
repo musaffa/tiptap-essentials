@@ -18,6 +18,7 @@ import { Gallery, type GalleryOptions } from './gallery.js';
 import { Highlight, type HighlightOptions } from './highlight.js';
 import { Image, type ImageOptions } from './image.js';
 import { LineHeight, type LineHeightOptions } from './line-height.js';
+import { LinkCard, type LinkCardOptions } from './link-card.js';
 import { PlainSpaces } from './plain-spaces.js';
 import { Subscript } from './subscript.js';
 import { Superscript } from './superscript.js';
@@ -60,6 +61,11 @@ export interface TiptapEssentialsOptions {
    * goes only with the figure, which one left with a single image becomes.
    */
   gallery: Part<GalleryOptions>;
+  /**
+   * The link card's options, its `widths` the figure's and its `host` the
+   * image's unless given.
+   */
+  linkCard: Part<LinkCardOptions>;
   youtube: Part<YoutubeOptions>;
   plainSpaces: Record<string, never> | false;
 }
@@ -87,6 +93,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       image: {},
       figure: {},
       gallery: {},
+      linkCard: {},
       youtube: {},
       plainSpaces: {}
     };
@@ -105,13 +112,17 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       image,
       figure,
       gallery,
+      linkCard,
       youtube,
       plainSpaces
     } = this.options;
     const extensions: AnyExtension[] = [];
-    // A figure needs a document that holds it, which StarterKit's does not.
+    // A figure or a card needs a document that holds it, which StarterKit's
+    // does not.
     const holdsFigures =
-      figure !== false && starterKit !== false && starterKit.document !== false;
+      (figure !== false || linkCard !== false) &&
+      starterKit !== false &&
+      starterKit.document !== false;
 
     if (starterKit !== false) {
       extensions.push(
@@ -220,6 +231,16 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
         Gallery.configure({
           host: image === false ? null : (image.host ?? null),
           ...gallery
+        })
+      );
+    }
+
+    if (linkCard !== false) {
+      extensions.push(
+        LinkCard.configure({
+          host: image === false ? null : (image.host ?? null),
+          ...(figure !== false && figure.widths && { widths: figure.widths }),
+          ...linkCard
         })
       );
     }

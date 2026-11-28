@@ -5,11 +5,13 @@ import {
   figure,
   fullFigure,
   leftFigure,
+  outsetFigure,
   rightFigure,
   table,
   wideFigure
 } from '../src/samples.js';
 import { edit } from './support/edit.js';
+import { nodeAttributes, selectNode } from './support/nodes.js';
 
 const SRC = 'https://static.example/uploads/store/photo-1200.jpg';
 const IMAGE = { src: SRC, alt: 'Boats', width: 1200, height: 800 };
@@ -26,31 +28,8 @@ function inCaption(editor: Editor) {
   return editor;
 }
 
-function selectFigure(editor: Editor) {
-  let at = -1;
-  editor.state.doc.descendants((node, pos) => {
-    if (at < 0 && node.type.name === 'figure') {
-      at = pos;
-    }
-    return at < 0;
-  });
-  editor.view.dispatch(
-    editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at))
-  );
-  return editor;
-}
-
-function figureAttributes(editor: Editor) {
-  let attributes: Record<string, unknown> = {};
-  editor.state.doc.descendants((node) => {
-    if (node.type.name === 'figure') {
-      attributes = node.attrs;
-      return false;
-    }
-    return true;
-  });
-  return attributes;
-}
+const selectFigure = (editor: Editor) => selectNode(editor, 'figure');
+const figureAttributes = (editor: Editor) => nodeAttributes(editor, 'figure');
 
 describe('figure', () => {
   test('reads each layout back and writes it out as it came', () => {
@@ -58,6 +37,7 @@ describe('figure', () => {
       figure,
       leftFigure,
       rightFigure,
+      outsetFigure,
       wideFigure,
       fullFigure
     ]) {
@@ -114,12 +94,12 @@ describe('figure', () => {
     const editor = selectFigure(edit(figure));
 
     editor.commands.setFigureWidth(40);
-    expect(figureAttributes(editor)['width']).toBe(33);
-    expect(editor.getHTML()).toContain('style="--tiptap-figure-width: 33%;"');
+    expect(figureAttributes(editor)?.['width']).toBe(33);
+    expect(editor.getHTML()).toContain('style="--tiptap-width: 33%;"');
 
     editor.commands.setFigureWidth(90);
-    expect(figureAttributes(editor)['width']).toBeNull();
-    expect(editor.getHTML()).not.toContain('--tiptap-figure-width');
+    expect(figureAttributes(editor)?.['width']).toBeNull();
+    expect(editor.getHTML()).not.toContain('--tiptap-width');
   });
 
   test('narrows a figure as wide as its column to half of it, set to one side', () => {
@@ -137,10 +117,17 @@ describe('figure', () => {
       layout: 'right',
       width: 75
     });
+
+    const outset = selectFigure(edit(figure));
+    outset.commands.setFigureLayout('outset-right');
+    expect(figureAttributes(outset)).toMatchObject({
+      layout: 'outset-right',
+      width: 50
+    });
   });
 
   test('moves a figure at one side sized to its whole column to the centre', () => {
-    for (const sample of [leftFigure, rightFigure]) {
+    for (const sample of [leftFigure, rightFigure, outsetFigure]) {
       const editor = selectFigure(edit(sample));
 
       editor.commands.setFigureWidth(90);
@@ -149,6 +136,22 @@ describe('figure', () => {
         width: null
       });
     }
+  });
+
+  test('reads Wide Left, Wide Right and Outset back as written, Outset taking no width', () => {
+    for (const layout of ['wide-left', 'wide-right']) {
+      const sample = leftFigure.replace('tiptap-align-left', `tiptap-align-${layout}`);
+
+      expect(edit(sample).getHTML()).toBe(sample);
+    }
+
+    const outset = selectFigure(edit(leftFigure));
+    outset.commands.setFigureLayout('outset');
+    expect(figureAttributes(outset)).toMatchObject({
+      layout: 'outset',
+      width: null
+    });
+    expect(outset.commands.setFigureWidth(50)).toBe(false);
   });
 
   test('takes no width wide or full', () => {
@@ -182,7 +185,7 @@ describe('figure', () => {
     });
 
     expect(editor.getHTML()).toContain(
-      '<figure class="tiptap-figure tiptap-align-left" style="--tiptap-figure-width: 50%;">' +
+      '<figure class="tiptap-figure tiptap-align-left" style="--tiptap-width: 50%;">' +
         '<img src="https://static.example/uploads/store/other.jpg" alt="Nets">' +
         '<figcaption><span class="tiptap-figure-caption">The harbour at <em>dawn</em></span> ' +
         '<span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>'

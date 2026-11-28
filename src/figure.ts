@@ -1,6 +1,5 @@
 import {
   findParentNode,
-  getStyleProperty,
   Node,
   ResizableNodeView,
   type CommandProps
@@ -18,33 +17,55 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
+import { attributesAtWidth, shareOf, widthAtLayout } from './layouts.js';
 
 /**
  * Where a figure stands: in its column, at its centre or floated to one side
- * with the text wrapping it, or reaching past it, wide to the page's width and
- * full to the window's.
+ * with the text wrapping it; floated to one side and reaching past the column,
+ * outset as far as the page's picture and wide as far as the page; or reaching
+ * past the column at both ends, outset, wide to the page's width and full to
+ * the window's.
  */
-export type FigureLayout = 'center' | 'left' | 'right' | 'wide' | 'full';
+export type FigureLayout =
+  | 'center'
+  | 'left'
+  | 'right'
+  | 'outset-left'
+  | 'outset-right'
+  | 'wide-left'
+  | 'wide-right'
+  | 'outset'
+  | 'wide'
+  | 'full';
 
 const LAYOUTS: readonly FigureLayout[] = [
   'center',
   'left',
   'right',
+  'outset-left',
+  'outset-right',
+  'wide-left',
+  'wide-right',
+  'outset',
   'wide',
   'full'
 ];
 
-// The layouts a figure is sized in, by a share of its column: wide and full
-// are as wide as what they reach.
-const SIZED: readonly FigureLayout[] = ['center', 'left', 'right'];
-
-// What a figure as wide as its column is narrowed to as it is set to one side
-// of it, leaving the text room to wrap it.
-const FLOATED_WIDTH = 50;
+// The layouts a figure is sized in, by a share of its column: outset, wide
+// and full are as wide as what they reach.
+const SIZED: readonly FigureLayout[] = [
+  'center',
+  'left',
+  'right',
+  'outset-left',
+  'outset-right',
+  'wide-left',
+  'wide-right'
+];
 
 export interface FigureOptions {
   /**
-   * The widths a centre, left or right figure may take, in percent of its
+   * The widths a figure in its column or outset may take, in percent of its
    * column: its handles, held between the narrowest and the widest while
    * dragged, and `setFigureWidth` stop at the nearest. One at 100 writes no
    * width, taking its column's, and stands at its centre.
@@ -73,7 +94,8 @@ declare module '@tiptap/core' {
       insertFigure: (figure: FigureAttributes) => ReturnType;
       /**
        * Sets the layout of the figure selected or holding the cursor. One as
-       * wide as its column set to one side is narrowed to half of it.
+       * wide as its column set to one side, or outset, is narrowed to half of
+       * it.
        */
       setFigureLayout: (layout: FigureLayout) => ReturnType;
       /**
@@ -101,9 +123,9 @@ declare module '@tiptap/core' {
  * list item or a quote.
  *
  * Its layout is a class, `tiptap-align-left`, and its width a share of the
- * column it stands in, `--tiptap-figure-width: 50%`, which the page reads
- * where it floats it, and which handles on the figure's sides are dragged to
- * set, stopping at the nearest of its `widths`.
+ * column it stands in, `--tiptap-width: 50%`, which the page reads where it
+ * floats it, and which handles on the figure's sides are dragged to set,
+ * stopping at the nearest of its `widths`.
  */
 export const Figure = Node.create<FigureOptions>({
   name: 'figure',
@@ -137,7 +159,7 @@ export const Figure = Node.create<FigureOptions>({
         renderHTML: (attributes) =>
           attributes['width'] &&
           SIZED.includes(attributes['layout'] as FigureLayout)
-            ? { style: `--tiptap-figure-width: ${attributes['width']}%;` }
+            ? { style: `--tiptap-width: ${attributes['width']}%;` }
             : {}
       }
     };
@@ -199,12 +221,9 @@ export const Figure = Node.create<FigureOptions>({
         }
         resizable.container.style.removeProperty('width');
         if (width && SIZED.includes(layout as FigureLayout)) {
-          resizable.container.style.setProperty(
-            '--tiptap-figure-width',
-            `${width}%`
-          );
+          resizable.container.style.setProperty('--tiptap-width', `${width}%`);
         } else {
-          resizable.container.style.removeProperty('--tiptap-figure-width');
+          resizable.container.style.removeProperty('--tiptap-width');
         }
       };
 
@@ -416,16 +435,15 @@ export const Figure = Node.create<FigureOptions>({
             return null;
           }
 
-          const width = figure.attrs['width'] as number | null;
-          const floated = layout === 'left' || layout === 'right';
-
           return {
             layout,
-            width: !SIZED.includes(layout)
-              ? null
-              : floated && width === null
-                ? keptWidth(FLOATED_WIDTH, widths)
-                : width
+            width: SIZED.includes(layout)
+              ? widthAtLayout(
+                  layout,
+                  figure.attrs['width'] as number | null,
+                  widths
+                )
+              : null
           };
         }),
 
@@ -744,44 +762,9 @@ function layoutOf(element: HTMLElement): FigureLayout {
   );
 }
 
-// A width as a body writes it, `--tiptap-figure-width: 50%`, read only in a
-// layout sized by one, and only at one of the widths.
+// A width as a body writes it, read only in a layout sized by one.
 function widthOf(element: HTMLElement, widths: number[]) {
-  const width = Number(
-    /^(\d+)%$/.exec(getStyleProperty(element, '--tiptap-figure-width') ?? '')?.[1]
-  );
-
-  return SIZED.includes(layoutOf(element)) &&
-    widths.includes(width) &&
-    width < 100
-    ? width
-    : null;
-}
-
-// The step nearest a width, as a figure keeps it: none for its column's whole
-// width.
-function keptWidth(width: number, widths: number[]) {
-  const step = widths.reduce((nearest, candidate) =>
-    Math.abs(candidate - width) < Math.abs(nearest - width)
-      ? candidate
-      : nearest
-  );
-
-  return step >= 100 ? null : step;
-}
-
-// A sized figure's layout and width as it is sized to a width. One at one side
-// sized to its column's whole width would leave the text no room beside it,
-// and moves to the centre.
-function attributesAtWidth(
-  layout: FigureLayout,
-  width: number,
-  widths: number[]
-) {
-  const kept = keptWidth(width, widths);
-  const floated = layout === 'left' || layout === 'right';
-
-  return { layout: floated && kept === null ? 'center' : layout, width: kept };
+  return SIZED.includes(layoutOf(element)) ? shareOf(element, widths) : null;
 }
 
 // A credit as a figure or a gallery's image holds it: each run of spaces and

@@ -29,6 +29,13 @@ export type {
   PictureSource
 } from './image.js';
 export { LineHeight } from './line-height.js';
+export { LinkCard } from './link-card.js';
+export type {
+  LinkCardLabel,
+  LinkCardLayout,
+  LinkCardOptions,
+  SitePage
+} from './link-card.js';
 export type { LineHeightOptions } from './line-height.js';
 export { PlainSpaces } from './plain-spaces.js';
 export { Subscript } from './subscript.js';

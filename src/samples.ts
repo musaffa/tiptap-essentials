@@ -21,19 +21,25 @@ export const figure =
   '<span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';
 
 export const leftFigure =
-  '<figure class="tiptap-figure tiptap-align-left" style="--tiptap-figure-width: 50%;">' +
+  '<figure class="tiptap-figure tiptap-align-left" style="--tiptap-width: 50%;">' +
   `${photo('Fishing boats moored at a pier')}` +
   '<figcaption><span class="tiptap-figure-caption">The harbour at <em>dawn</em></span> ' +
   '<span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';
 
 export const rightFigure =
-  '<figure class="tiptap-figure tiptap-align-right" style="--tiptap-figure-width: 33%;">' +
+  '<figure class="tiptap-figure tiptap-align-right" style="--tiptap-width: 33%;">' +
   `${photo('Fishing boats moored at a pier')}` +
   '<figcaption><span class="tiptap-figure-caption">The harbour at dawn</span></figcaption></figure>';
 
 export const wideFigure =
   `<figure class="tiptap-figure tiptap-align-wide">${photo('Fishing boats moored at a pier')}` +
   '<figcaption><span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';
+
+export const outsetFigure =
+  '<figure class="tiptap-figure tiptap-align-outset-left" style="--tiptap-width: 50%;">' +
+  `${photo('Fishing boats moored at a pier')}` +
+  '<figcaption><span class="tiptap-figure-caption">The harbour at dawn</span> ' +
+  '<span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';
 
 export const fullFigure = `<figure class="tiptap-figure tiptap-align-full">${photo('Fishing boats moored at a pier')}</figure>`;
 
@@ -73,6 +79,32 @@ export const fullGallery =
   galleryPhoto('Fishing boats moored at a pier', LANDSCAPE, 'Jane Doe') +
   galleryPhoto('Nets drying on the quay', SQUARE) +
   '</div><figcaption><span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';
+
+// An article's picture, as a card links it: its shape the article's, and its
+// alt empty, the card's title naming the link.
+const articlePicture =
+  '<picture><source type="image/jxl" srcset="https://static.example/uploads/store/article-300.jxl 300w" sizes="auto">' +
+  '<img src="https://static.example/uploads/store/article-1200.jpg" alt="" width="1200" height="660" ' +
+  'srcset="https://static.example/uploads/store/article-300.jpg 300w" sizes="auto" loading="lazy"></picture>';
+
+const articleText =
+  '<span class="tiptap-link-card-title">The harbour reopens after the storm</span>' +
+  '<time datetime="2026-11-28T09:15:00.000Z">28 November 2026</time>';
+
+// A card at its column's whole width, which writes none.
+export const linkCard =
+  '<a class="tiptap-link-card tiptap-align-center tiptap-link-card-label-read-more" href="/articles/the-harbour-reopens">' +
+  `${articlePicture}${articleText}</a>`;
+
+// A card outset at the right, its label Related, which writes none.
+export const outsetLinkCard =
+  '<a class="tiptap-link-card tiptap-align-outset-right" href="/articles/the-harbour-reopens" style="--tiptap-width: 33%;">' +
+  `${articlePicture}${articleText}</a>`;
+
+// A card of a page with neither a picture nor a date.
+export const leftLinkCard =
+  '<a class="tiptap-link-card tiptap-align-left tiptap-link-card-label-also-read" href="/contact" style="--tiptap-width: 50%;">' +
+  '<span class="tiptap-link-card-title">Contact Us</span></a>';
 
 // A table no line has moved, its columns at even shares.
 export const table =
