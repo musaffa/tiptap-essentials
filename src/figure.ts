@@ -612,7 +612,8 @@ export const FigureImage = Image.extend({
  * A figure's or a gallery's caption and its credit, as `<figcaption>`: the
  * caption is its text, written in place, and the credit, read from a photo
  * rather than written per article, an attribute drawn after it, a gallery's
- * the credits of its images. Either leaves out one with neither.
+ * the credits of its images or one written in their place. Either leaves out
+ * one with neither.
  */
 export const Figcaption = Node.create({
   name: 'figcaption',

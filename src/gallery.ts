@@ -82,6 +82,14 @@ declare module '@tiptap/core' {
        */
       setGalleryLayout: (layout: GalleryLayout) => ReturnType;
       /**
+       * Credits the gallery selected, holding the cursor or one of whose
+       * images is selected, with a line in place of the one its images'
+       * credits make, kept as written whatever images are added or removed.
+       * A credit of spaces alone, or the line its images' credits make, names
+       * them again.
+       */
+      setGalleryCredit: (credit: string) => ReturnType;
+      /**
        * Deletes the gallery selected, holding the cursor or one of whose
        * images is selected.
        */
@@ -93,11 +101,11 @@ declare module '@tiptap/core' {
 /**
  * Several images in justified rows under one caption: `<figure>` holding a
  * `div.tiptap-gallery-images` of its pictures and a `<figcaption>`, the
- * caption written in place and followed by its images' credits. Each picture
- * carries its image's shape, `--tiptap-ratio: 1.5`, from which the page's
- * stylesheet works out the rows, and its credit, `data-credit`. A gallery
- * stands at the body's level alone, as a figure does, and one left with a
- * single image becomes a figure of it.
+ * caption written in place and followed by its images' credits, or by a
+ * credit written in their place. Each picture carries its image's shape,
+ * `--tiptap-ratio: 1.5`, from which the page's stylesheet works out the rows,
+ * and its credit, `data-credit`. A gallery stands at the body's level alone,
+ * as a figure does, and one left with a single image becomes a figure of it.
  */
 export const Gallery = Node.create<GalleryOptions>({
   name: 'gallery',
@@ -124,6 +132,14 @@ export const Gallery = Node.create<GalleryOptions>({
         renderHTML: (attributes) => ({
           class: classesOf(attributes['layout'] as GalleryLayout).join(' ')
         })
+      },
+      // The credit written in place of the line its images' credits make,
+      // none where its caption names them. A body marks neither: a gallery
+      // read back holds one where its caption's credit is not that line.
+      writtenCredit: {
+        default: null,
+        parseHTML: (element) => writtenCreditOf(element),
+        rendered: false
       }
     };
   },
@@ -351,6 +367,30 @@ export const Gallery = Node.create<GalleryOptions>({
           return true;
         },
 
+      setGalleryCredit:
+        (credit) =>
+        ({ tr, dispatch }) => {
+          const gallery = galleryAt(tr.selection);
+
+          if (!gallery) {
+            return false;
+          }
+
+          if (dispatch) {
+            const written = creditText(credit);
+
+            tr.setNodeMarkup(gallery.pos, undefined, {
+              ...gallery.node.attrs,
+              writtenCredit:
+                written === creditLine(imageCredits(gallery.node))
+                  ? null
+                  : written
+            });
+          }
+
+          return true;
+        },
+
       // Tiptap's deleteNode looks only at the nodes holding the cursor, never
       // at a gallery selected whole.
       deleteGallery:
@@ -402,8 +442,9 @@ export const Gallery = Node.create<GalleryOptions>({
       new Plugin({
         key: new PluginKey('galleryInStep'),
         // A gallery an edit leaves with one image becomes a figure of it, and
-        // every other names its images' credits as they now stand. Galleries
-        // stand only at the body's level.
+        // every other names its images' credits as they now stand, or the
+        // credit written in their place. Galleries stand only at the body's
+        // level.
         appendTransaction: (transactions, _old, state) => {
           if (!transactions.some((transaction) => transaction.docChanged)) {
             return null;
@@ -428,9 +469,9 @@ export const Gallery = Node.create<GalleryOptions>({
               continue;
             }
 
-            const credit = creditLine(
-              images.content.content.map((image) => image.attrs['credit'])
-            );
+            const credit =
+              (node.attrs['writtenCredit'] as string | null) ??
+              creditLine(imageCredits(node));
             if (credit !== caption.attrs['credit']) {
               tr.setNodeMarkup(pos + 1 + images.nodeSize, undefined, {
                 ...caption.attrs,
@@ -622,8 +663,9 @@ export const GalleryImages = Node.create({
 
 /**
  * A gallery's image, as a figure's is written but for its picture carrying
- * its shape and its credit, which its gallery's caption names. It is selected
- * on its own, for its gallery's menu to move or remove it.
+ * its shape and its credit, which its gallery's caption names unless a credit
+ * is written in their place. It is selected on its own, for its gallery's
+ * menu to move or remove it.
  */
 export const GalleryImage = Image.extend({
   name: 'galleryImage',
@@ -756,6 +798,30 @@ function creditLine(credits: (string | null | undefined)[]) {
   return [...named].join('; ') || null;
 }
 
+function imageCredits(gallery: ProseMirrorNode) {
+  return gallery.child(0).content.content.map(
+    (image) => image.attrs['credit'] as string | null
+  );
+}
+
+// The credit a gallery read from a body was written with: its caption's,
+// where that is not the line its images' credits make. Every image counts,
+// one from another host among them, as each did when the line was made.
+function writtenCreditOf(gallery: HTMLElement) {
+  const credit = creditText(
+    gallery.querySelector(':scope > figcaption > .tiptap-figure-credit')
+      ?.textContent
+  );
+  const named = creditLine(
+    Array.from(
+      gallery.querySelectorAll(':scope > .tiptap-gallery-images > *'),
+      (image) => image.getAttribute('data-credit')
+    )
+  );
+
+  return credit === named ? null : credit;
+}
+
 // An image's shape as its gallery draws it, its width over its height, held
 // between the narrowest and the widest and written to four decimals; none
 // where its size is unknown.
@@ -818,10 +884,10 @@ function galleryOfFigure(
   );
 }
 
-// A gallery left with one image as the figure of it: its caption kept, the
-// image's credit the figure's, wide and full as they were, and the column
-// the centre. Its alt is emptied, as a figure's caption is its picture's
-// description.
+// A gallery left with one image as the figure of it: its caption kept, its
+// credit the one written for the gallery or else the image's, wide and full
+// as they were, and the column the centre. Its alt is emptied, as a figure's
+// caption is its picture's description.
 function figureOfGallery(gallery: ProseMirrorNode, schema: Schema) {
   const image = gallery.child(0).child(0);
   const caption = gallery.child(1);
@@ -832,7 +898,10 @@ function figureOfGallery(gallery: ProseMirrorNode, schema: Schema) {
     [
       schema.nodes['figureImage']!.create({ ...image.attrs, alt: '' }),
       caption.type.create(
-        { ...caption.attrs, credit: image.attrs['credit'] },
+        {
+          ...caption.attrs,
+          credit: gallery.attrs['writtenCredit'] ?? image.attrs['credit']
+        },
         caption.content
       )
     ]

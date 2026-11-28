@@ -98,6 +98,42 @@ describe('gallery', () => {
     expect(credit(editor)).toBe('Jane Doe');
   });
 
+  test("keeps a credit written in place of its images' as they change, until one of spaces alone names them again", () => {
+    const editor = inCaption(edit(gallery));
+
+    expect(editor.commands.setGalleryCredit('  Photographs:  Jane Doe ')).toBe(
+      true
+    );
+    expect(credit(editor)).toBe('Photographs: Jane Doe');
+
+    select(editor, 'galleryImage', 1).commands.removeGalleryImage();
+    editor.commands.addGalleryImages([image('Rope', 'Ann Lee')]);
+    expect(credit(editor)).toBe('Photographs: Jane Doe');
+
+    editor.commands.setGalleryCredit('   ');
+    expect(credit(editor)).toBe('Jane Doe; Ann Lee');
+
+    expect(
+      edit('<p>Text</p>').commands.setGalleryCredit('Photographs: Jane Doe')
+    ).toBe(false);
+  });
+
+  test("reads a credit back as written where it is not the line its images' credits make", () => {
+    const written = gallery.replace(
+      'Jane Doe; John Roe</span>',
+      'Photographs: Jane Doe</span>'
+    );
+    const editor = edit(written);
+    expect(editor.getHTML()).toBe(written);
+
+    select(editor, 'galleryImage', 1).commands.removeGalleryImage();
+    expect(credit(editor)).toBe('Photographs: Jane Doe');
+
+    const named = select(edit(gallery), 'galleryImage', 1);
+    named.commands.removeGalleryImage();
+    expect(credit(named)).toBe('Jane Doe');
+  });
+
   test('moves the image selected to the place it is given', () => {
     const editor = select(edit(gallery), 'galleryImage', 1);
 
@@ -144,6 +180,13 @@ describe('gallery', () => {
       /^<figure class="tiptap-figure tiptap-align-full"><picture>.*<\/picture>/
     );
     expect(credit(full)).toBe('Jane Doe');
+
+    const written = inCaption(edit(gallery));
+    written.commands.setGalleryCredit('Photographs: Jane Doe');
+    select(written, 'galleryImage', 2).commands.removeGalleryImage();
+    select(written, 'galleryImage', 1).commands.removeGalleryImage();
+    expect(written.getHTML()).toMatch(/^<figure class="tiptap-figure/);
+    expect(credit(written)).toBe('Photographs: Jane Doe');
   });
 
   test('grows a figure given images into a gallery of its image and them', () => {
