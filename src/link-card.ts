@@ -150,6 +150,12 @@ export const LinkCard = Node.create<LinkCardOptions>({
 
   atom: true,
 
+  // A card is read as its title, as a reader reads it: its direction is
+  // taken from it (AutoDirection), and its text copied.
+  renderText({ node }) {
+    return String(node.attrs['title'] ?? '');
+  },
+
   addOptions() {
     return {
       isSitePage: () => false,

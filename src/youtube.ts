@@ -1,5 +1,8 @@
 import type { DOMOutputSpec } from '@tiptap/pm/model';
-import TiptapYoutube from '@tiptap/extension-youtube';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import TiptapYoutube, {
+  type YoutubeOptions as TiptapYoutubeOptions
+} from '@tiptap/extension-youtube';
 
 // What a body keeps of a video's frame: Tiptap writes a dozen more, each of
 // them in its address as well.
@@ -29,7 +32,54 @@ declare module '@tiptap/core' {
  * would load YouTube's for every video as the editor opens. Read as well from
  * the frame 1.x wrote, a bare `<iframe>` of a YouTube address.
  */
-export const Youtube = TiptapYoutube.extend({
+export interface YoutubeOptions extends TiptapYoutubeOptions {
+  /**
+   * Told how many videos a paste lost for having no title: a frame copied
+   * from a page, which the editor would draw with no name.
+   */
+  onVideosRefused: ((count: number) => void) | null;
+}
+
+export const Youtube = TiptapYoutube.extend<YoutubeOptions>({
+  addOptions() {
+    return { ...this.parent!(), onVideosRefused: null };
+  },
+
+  addProseMirrorPlugins() {
+    const { onVideosRefused } = this.options;
+
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        key: new PluginKey('videosRefused'),
+        props: {
+          // Read into a document of its own, as every paste is.
+          transformPastedHTML(html) {
+            const pasted = new DOMParser().parseFromString(html, 'text/html');
+            const untitled = Array.from(
+              pasted.querySelectorAll('iframe[src]')
+            ).filter(
+              (frame) =>
+                VIDEO_ID.test(frame.getAttribute('src') ?? '') &&
+                !frame.getAttribute('title')?.trim()
+            );
+
+            if (untitled.length === 0) {
+              return html;
+            }
+
+            for (const frame of untitled) {
+              (frame.closest('[data-youtube-video]') ?? frame).remove();
+            }
+            onVideosRefused?.(untitled.length);
+
+            return pasted.documentElement.outerHTML;
+          }
+        }
+      })
+    ];
+  },
+
   addAttributes() {
     return {
       ...this.parent?.(),

@@ -10,9 +10,15 @@ import {
   TextStyleKit,
   type TextStyleKitOptions
 } from '@tiptap/extension-text-style';
-import type { YoutubeOptions } from '@tiptap/extension-youtube';
+import {
+  CharacterCount,
+  Placeholder,
+  type CharacterCountOptions,
+  type PlaceholderOptions
+} from '@tiptap/extensions';
 import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
 import { FootnoteReference, Footnotes } from 'tiptap-footnotes';
+import { AutoDirection } from './auto-direction.js';
 import { BlockSpacing, type BlockSpacingOptions } from './block-spacing.js';
 import { Color, type ColorOptions } from './color.js';
 import { Document } from './document.js';
@@ -24,13 +30,16 @@ import { Highlight, type HighlightOptions } from './highlight.js';
 import { Image, type ImageOptions } from './image.js';
 import { LineHeight, type LineHeightOptions } from './line-height.js';
 import { LinkCard, type LinkCardOptions } from './link-card.js';
+import { OfficePaste } from './office-paste/index.js';
+import { PasteCleanup } from './paste-cleanup/index.js';
 import { PlainSpaces } from './plain-spaces.js';
+import { PlainTextPaste } from './plain-text-paste.js';
 import { Subscript } from './subscript.js';
 import { Superscript } from './superscript.js';
 import { Table, type TableOptions } from './table.js';
 import { TableCell, TableHeader } from './table-cell.js';
 import { TextStyle } from './text-style.js';
-import { Youtube } from './youtube.js';
+import { Youtube, type YoutubeOptions } from './youtube.js';
 
 type Part<Options> = Partial<Options> | false;
 
@@ -80,6 +89,17 @@ export interface TiptapEssentialsOptions {
   footnotes: Record<string, never> | false;
   youtube: Part<YoutubeOptions>;
   plainSpaces: Record<string, never> | false;
+  /** The words an empty body shows. */
+  placeholder: Part<PlaceholderOptions>;
+  /**
+   * The body's characters and words, its words counted as a reader sees
+   * them, punctuation left out.
+   */
+  characterCount: Part<CharacterCountOptions>;
+  autoDirection: Record<string, never> | false;
+  officePaste: Record<string, never> | false;
+  pasteCleanup: Record<string, never> | false;
+  plainTextPaste: Record<string, never> | false;
 }
 
 /**
@@ -95,7 +115,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       tableKit: {},
       textStyleKit: {},
       textAlign: {
-        types: ['heading', 'paragraph', 'figcaption'],
+        types: ['heading', 'paragraph', 'figcaption', 'horizontalRule'],
         alignments: ['start', 'end', 'left', 'center', 'right', 'justify']
       },
       highlight: {},
@@ -108,7 +128,13 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       linkCard: {},
       footnotes: {},
       youtube: {},
-      plainSpaces: {}
+      plainSpaces: {},
+      placeholder: {},
+      characterCount: {},
+      autoDirection: {},
+      officePaste: {},
+      pasteCleanup: {},
+      plainTextPaste: {}
     };
   },
 
@@ -128,7 +154,13 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       linkCard,
       footnotes,
       youtube,
-      plainSpaces
+      plainSpaces,
+      placeholder,
+      characterCount,
+      autoDirection,
+      officePaste,
+      pasteCleanup,
+      plainTextPaste
     } = this.options;
     const extensions: AnyExtension[] = [];
     const holdsFigures = figure !== false || linkCard !== false;
@@ -275,6 +307,46 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       extensions.push(PlainSpaces);
     }
 
+    if (placeholder !== false) {
+      extensions.push(Placeholder.configure(placeholder));
+    }
+
+    if (characterCount !== false) {
+      extensions.push(
+        CharacterCount.configure({ wordCounter: countWords, ...characterCount })
+      );
+    }
+
+    if (autoDirection !== false) {
+      extensions.push(AutoDirection);
+    }
+
+    if (officePaste !== false) {
+      extensions.push(OfficePaste);
+    }
+
+    if (pasteCleanup !== false) {
+      extensions.push(PasteCleanup);
+    }
+
+    if (plainTextPaste !== false) {
+      extensions.push(PlainTextPaste);
+    }
+
     return extensions;
   }
 });
+
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+// Words as a reader counts them, in any script: a dash or a stop standing
+// alone is none, where CharacterCount's own counts whatever a space parts.
+function countWords(text: string) {
+  let count = 0;
+  for (const segment of words.segment(text)) {
+    if (segment.isWordLike) {
+      count++;
+    }
+  }
+  return count;
+}

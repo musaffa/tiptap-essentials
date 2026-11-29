@@ -1,3 +1,4 @@
+import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { describe, expect, test } from 'vitest';
 import { video } from '../src/samples.js';
 import { edit } from './support/edit.js';
@@ -67,5 +68,24 @@ describe('youtube', () => {
     ).getHTML();
 
     expect(html).toBe('<p>a</p>');
+  });
+
+  test('refuses a pasted frame with no title, and tells how many', () => {
+    const refused: number[] = [];
+    const editor = edit(
+      '<p>a</p>',
+      TiptapEssentials.configure({
+        youtube: { onVideosRefused: (count) => refused.push(count) }
+      })
+    );
+
+    editor.view.pasteHTML(
+      '<iframe src="https://www.youtube.com/embed/M7lc1UVf-VE"></iframe>' +
+        '<iframe src="https://www.youtube.com/embed/M7lc1UVf-VE" title="A talk"></iframe>'
+    );
+
+    expect(refused).toEqual([1]);
+    expect(editor.getHTML().match(/<iframe/g)).toHaveLength(1);
+    expect(editor.getHTML()).toContain('title="A talk"');
   });
 });

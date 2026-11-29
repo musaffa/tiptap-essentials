@@ -165,3 +165,26 @@ export const notes =
   `<li id="fn:1" data-id="${HARBOUR_NOTE}"><p>On 28 November 2026.</p></li>` +
   `<li id="fn:2" data-id="${STORM_NOTE}"><p>As the port authority named it.</p></li>` +
   '</ol>';
+
+// A divider as it stands unless aligned, centred; at the start; and across
+// the column, as Justify sets it.
+export const divider =
+  '<hr><hr style="text-align: start;"><hr style="text-align: justify;">';
+
+// Blocks written right to left, each standing in the body carrying `dir` and
+// what it holds none; a Bangla paragraph, read left to right as the page is,
+// none at all.
+export const direction =
+  '<h2 dir="auto">الموانئ</h2>' +
+  '<p dir="auto">مرحبا بالعالم، هذه فقرة عربية.</p>' +
+  '<p>আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।</p>' +
+  '<ul dir="auto"><li><p>الأول</p></li><li><p>الثاني</p></li></ul>' +
+  '<blockquote dir="auto"><p>اقتباس</p></blockquote>' +
+  '<div class="table-responsive" role="region" tabindex="0" aria-label="Table" dir="auto">' +
+  '<table class="tiptap-table"><colgroup><col style="--tiptap-column-width: 50%;"><col style="--tiptap-column-width: 50%;"></colgroup><tbody>' +
+  '<tr><th><p>الميناء</p></th><th><p>السفن</p></th></tr>' +
+  '<tr><td><p>شيتاغونغ</p></td><td><p>12</p></td></tr>' +
+  '</tbody></table></div>' +
+  `<figure class="tiptap-figure tiptap-align-center" dir="auto">${photo('Fishing boats moored at a pier')}` +
+  '<figcaption><span class="tiptap-figure-caption">الميناء عند الفجر</span> ' +
+  '<span class="tiptap-figure-credit">Jane Doe</span></figcaption></figure>';

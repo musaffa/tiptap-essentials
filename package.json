@@ -1,6 +1,6 @@
 {
   "name": "tiptap-essentials",
-  "version": "2.0.0-beta.17",
+  "version": "2.0.0-beta.18",
   "description": "Essential extensions of Tiptap",
   "type": "module",
   "exports": {
@@ -42,7 +42,10 @@
     "@tiptap/extension-text-align": "^3.35.0",
     "@tiptap/extension-text-style": "^3.35.0",
     "@tiptap/extension-youtube": "^3.35.0",
+    "@tiptap/extensions": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "marked": "^18.2.1",
+    "marked-footnote": "^1.4.0",
     "tiptap-footnotes": "^4.0.1"
   },
   "devDependencies": {

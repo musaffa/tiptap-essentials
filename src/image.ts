@@ -1,6 +1,7 @@
 import { mergeAttributes } from '@tiptap/core';
 import type { DOMOutputSpec } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { officeSource } from './office-paste/source.js';
 import TiptapImage, {
   type ImageOptions as TiptapImageOptions
 } from '@tiptap/extension-image';
@@ -20,8 +21,14 @@ export interface ImageOptions extends TiptapImageOptions {
    */
   host: string | null;
 
-  /** Told how many images a paste lost for being from anywhere else. */
-  onImagesRefused: ((count: number) => void) | null;
+  /**
+   * Told how many images a paste lost for being from anywhere else, and
+   * whether the paste came from Word or Google Docs, whose pictures are the
+   * author's own, held in the document rather than on another site.
+   */
+  onImagesRefused:
+    | ((count: number, paste: { fromDocument: boolean }) => void)
+    | null;
 }
 
 /** What an image is inserted with. */
@@ -97,7 +104,7 @@ export const Image = TiptapImage.extend<ImageOptions>({
   addProseMirrorPlugins() {
     const { host, onImagesRefused } = this.options;
 
-    if (host === null || onImagesRefused === null) {
+    if (host === null) {
       return [];
     }
 
@@ -111,13 +118,20 @@ export const Image = TiptapImage.extend<ImageOptions>({
             const pasted = new DOMParser().parseFromString(html, 'text/html');
             const refused = Array.from(pasted.querySelectorAll('img')).filter(
               (img) => !isFromHost(img.closest('picture') ?? img, host)
-            ).length;
+            );
 
-            if (refused > 0) {
-              onImagesRefused(refused);
+            if (refused.length === 0) {
+              return html;
             }
 
-            return html;
+            for (const img of refused) {
+              removeWithEmptied(img.closest('picture') ?? img);
+            }
+            onImagesRefused?.(refused.length, {
+              fromDocument: officeSource(html) !== null
+            });
+
+            return pasted.documentElement.outerHTML;
           }
         }
       })
@@ -197,4 +211,25 @@ export function sourcesOf(element: HTMLElement): PictureSource[] {
     const srcset = source.getAttribute('srcset');
     return type && srcset ? [{ type, srcset }] : [];
   });
+}
+
+// Elements a refused picture leaves holding nothing — the paragraph Word
+// writes it in, the boxes Google Docs wraps it in — which would stand in the
+// body as an empty line.
+const EMPTIED = /^(?:P|DIV|SPAN|A|B|STRONG|I|EM|U|FONT|FIGURE|PICTURE)$/;
+
+function removeWithEmptied(element: Element) {
+  let parent: Element | null = element.parentElement;
+  element.remove();
+
+  while (
+    parent &&
+    EMPTIED.test(parent.tagName) &&
+    (parent.textContent ?? '').trim() === '' &&
+    !parent.querySelector('img, iframe, br, hr, table')
+  ) {
+    const above: Element | null = parent.parentElement;
+    parent.remove();
+    parent = above;
+  }
 }

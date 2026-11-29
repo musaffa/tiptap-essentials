@@ -1,5 +1,6 @@
 export { TiptapEssentials } from './tiptap-essentials.js';
 export type { TiptapEssentialsOptions } from './tiptap-essentials.js';
+export { AutoDirection } from './auto-direction.js';
 export { BlockSpacing } from './block-spacing.js';
 export type { BlockSpacingOptions } from './block-spacing.js';
 export { Color } from './color.js';
@@ -37,7 +38,10 @@ export type {
   SitePage
 } from './link-card.js';
 export type { LineHeightOptions } from './line-height.js';
+export { OfficePaste } from './office-paste/index.js';
+export { PasteCleanup } from './paste-cleanup/index.js';
 export { PlainSpaces } from './plain-spaces.js';
+export { PlainTextPaste } from './plain-text-paste.js';
 export { Subscript } from './subscript.js';
 export { Superscript } from './superscript.js';
 export { Table } from './table.js';
@@ -46,3 +50,4 @@ export { TableCell, TableHeader } from './table-cell.js';
 export { columnShares } from './table-sizing.js';
 export { TextStyle } from './text-style.js';
 export { Youtube } from './youtube.js';
+export type { YoutubeOptions } from './youtube.js';

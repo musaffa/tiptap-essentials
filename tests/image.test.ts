@@ -79,4 +79,34 @@ describe('image', () => {
     expect(editor.getHTML()).toContain(`<img src="${OWN}">`);
     expect(editor.getHTML()).not.toContain(ELSEWHERE);
   });
+
+  test('takes out the paragraph a refused image leaves empty', () => {
+    const editor = edit('<p></p>');
+    editor.view.pasteHTML(
+      `<p>Before</p><p><span><img src="${ELSEWHERE}"></span></p><p>After</p>`
+    );
+
+    expect(editor.getHTML()).toBe('<p>Before</p><p>After</p>');
+  });
+
+  test('tells whether the images refused were in a pasted document', () => {
+    const pastes: boolean[] = [];
+    const editor = edit(
+      '<p>a</p>',
+      TiptapEssentials.configure({
+        image: {
+          host: 'https://static.example',
+          onImagesRefused: (_count, { fromDocument }) => pastes.push(fromDocument)
+        }
+      })
+    );
+
+    editor.view.pasteHTML(
+      '<html xmlns:w="urn:schemas-microsoft-com:office:word"><body>' +
+        '<p><img src="file:///C:/Temp/clip_image002.png"></p></body></html>'
+    );
+    editor.view.pasteHTML(`<p><img src="${ELSEWHERE}"></p>`);
+
+    expect(pastes).toEqual([true, false]);
+  });
 });

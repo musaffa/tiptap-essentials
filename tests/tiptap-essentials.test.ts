@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { notes } from '../src/samples.js';
+import { divider, notes } from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { edit } from './support/edit.js';
 
@@ -58,5 +58,44 @@ describe('TiptapEssentials', () => {
     );
 
     expect(editor.getHTML()).toBe(notes);
+  });
+
+  test('shows its placeholder in an empty body', () => {
+    const editor = edit(
+      '<p></p>',
+      TiptapEssentials.configure({ placeholder: { placeholder: 'Start writing…' } })
+    );
+
+    expect(
+      editor.view.dom.querySelector('p')?.getAttribute('data-placeholder')
+    ).toBe('Start writing…');
+  });
+
+  test('counts words as a reader does, in Bangla as in English', () => {
+    const editor = edit('<p>আমার সোনার বাংলা — and English, too.</p><p>One more.</p>');
+
+    expect(editor.storage.characterCount.words()).toBe(8);
+  });
+
+  test('reads a divider back and writes it out as it came, aligned as it was', () => {
+    expect(edit(divider).getHTML()).toBe(divider);
+  });
+
+  test('carries a copied reference’s note in the copy', () => {
+    const editor = edit(notes);
+    editor.commands.setTextSelection({ from: 1, to: 30 });
+    const copied = new Map<string, string>();
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(copy, 'clipboardData', {
+      value: {
+        clearData: () => copied.clear(),
+        setData: (type: string, value: string) => copied.set(type, value)
+      }
+    });
+    editor.view.dom.dispatchEvent(copy);
+
+    expect(copied.get('text/html')).toContain('<ol class="footnotes">');
+    expect(copied.get('text/html')).toContain('On 28 November 2026.');
+    expect(copied.get('text/html')).not.toContain('As the port authority');
   });
 });
