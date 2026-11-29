@@ -149,3 +149,19 @@ export const spacing =
   'margin-bottom: var(--space-40);">Spaced</p>';
 
 export const subscript = '<p>H<sub>2</sub>O</p>';
+
+// A note's reference and the note it cites share an id, and the number of
+// its place among the references.
+const reference = (number: number, id: string) =>
+  `<sup id="fnref:${number}"><a class="footnote-ref" data-id="${id}" href="#fn:${number}" ` +
+  `data-reference-number="${number}">${number}</a></sup>`;
+
+const HARBOUR_NOTE = '5b0e2c4a-7d1f-4e8b-9c3a-2f6d8e1b7a40';
+const STORM_NOTE = 'c7a19e3d-2b5f-4a60-8d4e-9f0b3c6a1e25';
+
+export const notes =
+  `<p>The harbour reopened${reference(1, HARBOUR_NOTE)} after the storm${reference(2, STORM_NOTE)}.</p>` +
+  '<ol class="footnotes">' +
+  `<li id="fn:1" data-id="${HARBOUR_NOTE}"><p>On 28 November 2026.</p></li>` +
+  `<li id="fn:2" data-id="${STORM_NOTE}"><p>As the port authority named it.</p></li>` +
+  '</ol>';

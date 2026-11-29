@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { notes } from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { edit } from './support/edit.js';
 
@@ -28,5 +29,34 @@ describe('TiptapEssentials', () => {
       'fontSize'
     );
     expect(names({ starterKit: { code: false } })).not.toContain('code');
+    expect(names({ footnotes: false })).not.toContain('footnoteReference');
+  });
+
+  test('reads notes back and writes them out as they came', () => {
+    expect(edit(notes).getHTML()).toBe(notes);
+  });
+
+  test('leaves Tab to move the focus from the text before the notes', () => {
+    const editor = edit(notes);
+    const tab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true
+    });
+
+    editor.commands.setTextSelection(3);
+    editor.view.dom.dispatchEvent(tab);
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(editor.isActive('footnote')).toBe(false);
+  });
+
+  test('keeps notes where figures and cards are left out', () => {
+    const editor = edit(
+      notes,
+      TiptapEssentials.configure({ figure: false, linkCard: false })
+    );
+
+    expect(editor.getHTML()).toBe(notes);
   });
 });

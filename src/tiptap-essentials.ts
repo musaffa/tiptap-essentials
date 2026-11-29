@@ -1,3 +1,6 @@
+// Nothing the library exports names tiptap-footnotes' types, so the commands
+// they add to Tiptap's reach a project typing its editor only through this.
+/// <reference types="tiptap-footnotes" preserve="true" />
 import { Extension, type AnyExtension } from '@tiptap/core';
 import type { SubscriptExtensionOptions } from '@tiptap/extension-subscript';
 import type { SuperscriptExtensionOptions } from '@tiptap/extension-superscript';
@@ -9,11 +12,13 @@ import {
 } from '@tiptap/extension-text-style';
 import type { YoutubeOptions } from '@tiptap/extension-youtube';
 import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
+import { FootnoteReference, Footnotes } from 'tiptap-footnotes';
 import { BlockSpacing, type BlockSpacingOptions } from './block-spacing.js';
 import { Color, type ColorOptions } from './color.js';
 import { Document } from './document.js';
 import { Figure, type FigureOptions } from './figure.js';
 import { FontSize, type FontSizeOptions } from './font-size.js';
+import { Footnote } from './footnote.js';
 import { Gallery, type GalleryOptions } from './gallery.js';
 import { Highlight, type HighlightOptions } from './highlight.js';
 import { Image, type ImageOptions } from './image.js';
@@ -66,6 +71,13 @@ export interface TiptapEssentialsOptions {
    * image's unless given.
    */
   linkCard: Part<LinkCardOptions>;
+  /**
+   * tiptap-footnotes' notes, numbered and gathered at the document's end, each
+   * linked to its reference where it is cited: the list, a note and a
+   * reference go only together. A document of the site's own, StarterKit's
+   * left out, has to end with the list, `footnotes?`, for them to stand.
+   */
+  footnotes: Record<string, never> | false;
   youtube: Part<YoutubeOptions>;
   plainSpaces: Record<string, never> | false;
 }
@@ -94,6 +106,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       figure: {},
       gallery: {},
       linkCard: {},
+      footnotes: {},
       youtube: {},
       plainSpaces: {}
     };
@@ -113,27 +126,32 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       figure,
       gallery,
       linkCard,
+      footnotes,
       youtube,
       plainSpaces
     } = this.options;
     const extensions: AnyExtension[] = [];
-    // A figure or a card needs a document that holds it, which StarterKit's
-    // does not.
-    const holdsFigures =
-      (figure !== false || linkCard !== false) &&
+    const holdsFigures = figure !== false || linkCard !== false;
+    const holdsNotes = footnotes !== false;
+    // A figure, a card or the notes need a document that holds them, which
+    // StarterKit's does not.
+    const ownsDocument =
+      (holdsFigures || holdsNotes) &&
       starterKit !== false &&
       starterKit.document !== false;
 
     if (starterKit !== false) {
       extensions.push(
         StarterKit.configure(
-          holdsFigures ? { ...starterKit, document: false } : starterKit
+          ownsDocument ? { ...starterKit, document: false } : starterKit
         )
       );
     }
 
-    if (holdsFigures) {
-      extensions.push(Document);
+    if (ownsDocument) {
+      extensions.push(
+        Document.configure({ topLevel: holdsFigures, footnotes: holdsNotes })
+      );
     }
 
     if (tableKit !== false) {
@@ -243,6 +261,10 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
           ...linkCard
         })
       );
+    }
+
+    if (holdsNotes) {
+      extensions.push(Footnotes, Footnote, FootnoteReference);
     }
 
     if (youtube !== false) {
