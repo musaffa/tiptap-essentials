@@ -50,9 +50,9 @@ const LAYOUTS: readonly LinkCardLayout[] = [
 
 const LABELS: readonly LinkCardLabel[] = ['related', 'read-more', 'also-read'];
 
-// Where a new card stands, and its share of the column.
-const NEW_LAYOUT: LinkCardLayout = 'wide-left';
-const NEW_WIDTH = 25;
+// The class of a card leaving its page's picture out, which tells it apart
+// from a card of a page without one.
+const WITHOUT_IMAGE = 'tiptap-link-card-without-image';
 
 /** A page of the site, as a card copies it. */
 export interface SitePage {
@@ -87,6 +87,15 @@ export interface LinkCardOptions {
    */
   widths: number[];
 
+  /** Where a card made of a link stands. */
+  initialLayout: LinkCardLayout;
+
+  /**
+   * The share of its column a card made of a link takes, in percent, held to
+   * the nearest of the `widths`.
+   */
+  initialWidth: number;
+
   /** Where the site's images are served from, as the image's `host`. */
   host: string | null;
 }
@@ -97,7 +106,7 @@ declare module '@tiptap/core' {
       /**
        * Turns the link holding the cursor into a card of the page it names:
        * one alone on its line, its text its own URL, a page `isSitePage`
-       * takes. The card stands wide at the left, at a quarter of the column.
+       * takes. The card stands at the `initialLayout` and `initialWidth`.
        */
       setLinkCard: (page: SitePage) => ReturnType;
       /** Turns the card selected back into a link, `url` its text and its URL. */
@@ -114,8 +123,19 @@ declare module '@tiptap/core' {
        */
       setLinkCardWidth: (width: number) => ReturnType;
       setLinkCardLabel: (label: LinkCardLabel) => ReturnType;
-      /** Copies the card's page again, its title, picture and date. */
+      /**
+       * Copies the card's page again, its title, picture and date, a
+       * picture the card leaves out staying out.
+       */
       refreshLinkCard: (page: SitePage) => ReturnType;
+      /** Leaves the picture of the card selected out. */
+      hideLinkCardImage: () => ReturnType;
+      /**
+       * Copies the card's page again, its picture shown, where the card
+       * selected leaves it out: a page without one any more leaves the card
+       * without one.
+       */
+      showLinkCardImage: (page: SitePage) => ReturnType;
       deleteLinkCard: () => ReturnType;
     };
   }
@@ -141,7 +161,9 @@ const pastedLinkKey = new PluginKey<PastedLink | null>('linkCardFromPaste');
  *
  * Its layout is a class, `tiptap-align-outset-right`, as a figure's is, its
  * width a share of its column, `--tiptap-width: 33%`, and its label a class
- * of its own, `tiptap-link-card-label-read-more`, Related writing none.
+ * of its own, `tiptap-link-card-label-read-more`, Related writing none. A
+ * card can leave its page's picture out, written without it under a class
+ * saying so, `tiptap-link-card-without-image`.
  */
 export const LinkCard = Node.create<LinkCardOptions>({
   name: 'linkCard',
@@ -161,6 +183,8 @@ export const LinkCard = Node.create<LinkCardOptions>({
       isSitePage: () => false,
       sitePage: null,
       widths: [25, 33, 50, 66, 75, 100],
+      initialLayout: 'wide-left',
+      initialWidth: 33,
       host: null
     };
   },
@@ -181,7 +205,15 @@ export const LinkCard = Node.create<LinkCardOptions>({
       },
       image: {
         default: null,
-        parseHTML: (element) => imageOf(element, host),
+        parseHTML: (element) =>
+          element.classList.contains(WITHOUT_IMAGE)
+            ? null
+            : imageOf(element, host),
+        rendered: false
+      },
+      showsImage: {
+        default: true,
+        parseHTML: (element) => !element.classList.contains(WITHOUT_IMAGE),
         rendered: false
       },
       datetime: {
@@ -254,7 +286,8 @@ export const LinkCard = Node.create<LinkCardOptions>({
   },
 
   addCommands() {
-    const { widths } = this.options;
+    const { options } = this;
+    const { widths } = options;
     const change =
       (attributes: (card: ProseMirrorNode) => Record<string, unknown> | null) =>
       ({ tr, dispatch }: CommandProps) => {
@@ -293,7 +326,7 @@ export const LinkCard = Node.create<LinkCardOptions>({
             tr.replaceWith(
               link.pos,
               link.pos + link.node.nodeSize,
-              cardOf(this.type, page, widths)
+              cardOf(this.type, page, options)
             );
             tr.setSelection(NodeSelection.create(tr.doc, link.pos));
           }
@@ -357,7 +390,20 @@ export const LinkCard = Node.create<LinkCardOptions>({
       refreshLinkCard: (page) =>
         change((card) =>
           samePath(card.attrs['href'] as string, page.href)
-            ? pageAttributes(page)
+            ? copiedPage(card, page)
+            : null
+        ),
+
+      hideLinkCardImage: () =>
+        change((card) =>
+          card.attrs['image'] ? { image: null, showsImage: false } : null
+        ),
+
+      showLinkCardImage: (page) =>
+        change((card) =>
+          !card.attrs['showsImage'] &&
+          samePath(card.attrs['href'] as string, page.href)
+            ? { ...pageAttributes(page), showsImage: true }
             : null
         ),
 
@@ -381,8 +427,8 @@ export const LinkCard = Node.create<LinkCardOptions>({
   },
 
   addProseMirrorPlugins() {
-    const { isSitePage, sitePage, widths } = this.options;
-    const { type } = this;
+    const { options, type } = this;
+    const { isSitePage, sitePage } = options;
 
     // A card of another site's page is pasted as a plain link: its classes,
     // its layout among them, and its width go, which the link would keep.
@@ -503,7 +549,7 @@ export const LinkCard = Node.create<LinkCardOptions>({
                   tr.replaceWith(
                     now.pos,
                     now.pos + line.nodeSize,
-                    cardOf(type, page, widths)
+                    cardOf(type, page, options)
                   );
                   tr.setSelection(NodeSelection.create(tr.doc, now.pos));
                 }
@@ -580,15 +626,26 @@ function samePath(url: string, path: string) {
   return named !== null && named === pathOf(path);
 }
 
-// A card of a page as it goes in: wide at the left, at a quarter of its
-// column, its label Related.
-function cardOf(type: NodeType, page: SitePage, widths: number[]) {
+// A card of a page as it goes in: at the initial layout and width, its label
+// Related.
+function cardOf(type: NodeType, page: SitePage, options: LinkCardOptions) {
+  const { initialLayout, initialWidth, widths } = options;
+
   return type.create({
     ...pageAttributes(page),
-    layout: NEW_LAYOUT,
-    width: widthAtLayout(NEW_LAYOUT, NEW_WIDTH, widths),
+    ...attributesAtWidth(initialLayout, initialWidth, widths),
     label: 'related'
   });
+}
+
+// A card's page copied again, its picture staying out where the card leaves
+// it out, and shown once the page has none to leave out.
+function copiedPage(card: ProseMirrorNode, page: SitePage) {
+  const copied = pageAttributes(page);
+
+  return card.attrs['showsImage'] || !copied.image
+    ? { ...copied, showsImage: true }
+    : { ...copied, image: null };
 }
 
 function pageAttributes({ href, title, image, datetime, date }: SitePage) {
@@ -654,21 +711,32 @@ function imageOf(card: HTMLElement, host: string | null): ImageAttributes | null
 }
 
 function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
-  const { href, title, image, datetime, date, layout, width, label } =
-    node.attrs as {
-      href: string;
-      title: string;
-      image: ImageAttributes | null;
-      datetime: string | null;
-      date: string | null;
-      layout: LinkCardLayout;
-      width: number | null;
-      label: LinkCardLabel;
-    };
+  const {
+    href,
+    title,
+    image,
+    showsImage,
+    datetime,
+    date,
+    layout,
+    width,
+    label
+  } = node.attrs as {
+    href: string;
+    title: string;
+    image: ImageAttributes | null;
+    showsImage: boolean;
+    datetime: string | null;
+    date: string | null;
+    layout: LinkCardLayout;
+    width: number | null;
+    label: LinkCardLabel;
+  };
   const classes = [
     'tiptap-link-card',
     `tiptap-align-${layout}`,
-    ...(label === 'related' ? [] : [`tiptap-link-card-label-${label}`])
+    ...(label === 'related' ? [] : [`tiptap-link-card-label-${label}`]),
+    ...(showsImage ? [] : [WITHOUT_IMAGE])
   ];
 
   return [

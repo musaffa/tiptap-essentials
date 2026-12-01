@@ -3,9 +3,12 @@ import type { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import type { GalleryImageAttributes } from '../src/gallery.js';
 import {
+  figure,
   fullGallery,
   gallery,
   leftFigure,
+  outsetFigure,
+  outsetGallery,
   wideFigure,
   wideGallery
 } from '../src/samples.js';
@@ -59,7 +62,7 @@ function inCaption(editor: Editor) {
 
 describe('gallery', () => {
   test('reads each layout back and writes it out as it came', () => {
-    for (const sample of [gallery, wideGallery, fullGallery]) {
+    for (const sample of [gallery, outsetGallery, wideGallery, fullGallery]) {
       expect(edit(sample).getHTML()).toBe(sample);
     }
   });
@@ -181,6 +184,12 @@ describe('gallery', () => {
     );
     expect(credit(full)).toBe('Jane Doe');
 
+    const outset = select(edit(outsetGallery), 'galleryImage', 1);
+    outset.commands.removeGalleryImage();
+    expect(outset.getHTML()).toMatch(
+      /^<figure class="tiptap-figure tiptap-align-outset">/
+    );
+
     const written = inCaption(edit(gallery));
     written.commands.setGalleryCredit('Photographs: Jane Doe');
     select(written, 'galleryImage', 2).commands.removeGalleryImage();
@@ -207,6 +216,17 @@ describe('gallery', () => {
     expect(wide.getHTML()).toMatch(
       /^<figure class="tiptap-gallery tiptap-align-wide">/
     );
+
+    const outset = select(edit(figure), 'figure');
+    outset.commands.setFigureLayout('outset');
+    outset.commands.addGalleryImages([image('Pier')]);
+    expect(outset.getHTML()).toMatch(
+      /^<figure class="tiptap-gallery tiptap-align-outset">/
+    );
+
+    const outsetLeft = select(edit(outsetFigure), 'figure');
+    outsetLeft.commands.addGalleryImages([image('Pier')]);
+    expect(outsetLeft.getHTML()).toMatch(/^<figure class="tiptap-gallery">/);
 
     const crowded = select(edit(wideFigure), 'figure');
     expect(

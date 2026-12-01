@@ -68,6 +68,12 @@ export const gallery =
   '</div><figcaption><span class="tiptap-figure-caption">The harbour at dawn</span> ' +
   '<span class="tiptap-figure-credit">Jane Doe; John Roe</span></figcaption></figure>';
 
+export const outsetGallery =
+  '<figure class="tiptap-gallery tiptap-align-outset"><div class="tiptap-gallery-images">' +
+  galleryPhoto('Fishing boats moored at a pier', LANDSCAPE) +
+  galleryPhoto('Nets drying on the quay', SQUARE) +
+  '</div><figcaption><span class="tiptap-figure-caption">The harbour at dawn</span></figcaption></figure>';
+
 export const wideGallery =
   '<figure class="tiptap-gallery tiptap-align-wide"><div class="tiptap-gallery-images">' +
   galleryPhoto('Fishing boats moored at a pier', LANDSCAPE) +
@@ -100,6 +106,11 @@ export const linkCard =
 export const outsetLinkCard =
   '<a class="tiptap-link-card tiptap-align-outset-right" href="/articles/the-harbour-reopens" style="--tiptap-width: 33%;">' +
   `${articlePicture}${articleText}</a>`;
+
+// A card wide at the left, leaving its page's picture out.
+export const wideLinkCard =
+  '<a class="tiptap-link-card tiptap-align-wide-left tiptap-link-card-without-image" href="/articles/the-harbour-reopens" style="--tiptap-width: 33%;">' +
+  `${articleText}</a>`;
 
 // A card of a page with neither a picture nor a date.
 export const leftLinkCard =

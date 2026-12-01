@@ -18,12 +18,13 @@ import { creditText, figureAt, placeAfter } from './figure.js';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
 
 /**
- * Where a gallery stands: across its column, or reaching past it, wide to the
- * page's width and full to the window's, as a figure does.
+ * Where a gallery stands: across its column, or reaching past it at both
+ * ends, outset as far as the page's picture, wide to the page's width and
+ * full to the window's, as a figure does.
  */
-export type GalleryLayout = 'column' | 'wide' | 'full';
+export type GalleryLayout = 'column' | 'outset' | 'wide' | 'full';
 
-const LAYOUTS: readonly GalleryLayout[] = ['column', 'wide', 'full'];
+const LAYOUTS: readonly GalleryLayout[] = ['column', 'outset', 'wide', 'full'];
 
 // The narrowest and the widest shape a gallery draws an image at, its width
 // over its height: one past either is drawn cropped to it.
@@ -855,10 +856,10 @@ function classesOf(layout: GalleryLayout) {
 }
 
 // A figure grown into a gallery: its image first, with its credit, then the
-// images added, under its caption; wide and full as they were, and any other
-// layout across the column, a gallery taking no share of it. An image with an
-// empty alt was described by the caption, which now describes the whole
-// gallery, so the caption's words become its alt.
+// images added, under its caption; at a layout a gallery has too as it was,
+// and at any other across the column, a gallery taking no share of it. An
+// image with an empty alt was described by the caption, which now describes
+// the whole gallery, so the caption's words become its alt.
 function galleryOfFigure(
   figure: ProseMirrorNode,
   added: ProseMirrorNode[],
@@ -866,10 +867,10 @@ function galleryOfFigure(
 ) {
   const image = figure.child(0);
   const caption = figure.child(1);
-  const layout = figure.attrs['layout'];
+  const layout = figure.attrs['layout'] as GalleryLayout;
 
   return schema.nodes['gallery']!.create(
-    { layout: layout === 'wide' || layout === 'full' ? layout : 'column' },
+    { layout: LAYOUTS.includes(layout) ? layout : 'column' },
     [
       schema.nodes['galleryImages']!.create(null, [
         schema.nodes['galleryImage']!.create({
@@ -885,8 +886,8 @@ function galleryOfFigure(
 }
 
 // A gallery left with one image as the figure of it: its caption kept, its
-// credit the one written for the gallery or else the image's, wide and full
-// as they were, and the column the centre. Its alt is emptied, as a figure's
+// credit the one written for the gallery or else the image's, its layout as
+// it was, and the column the centre. Its alt is emptied, as a figure's
 // caption is its picture's description.
 function figureOfGallery(gallery: ProseMirrorNode, schema: Schema) {
   const image = gallery.child(0).child(0);

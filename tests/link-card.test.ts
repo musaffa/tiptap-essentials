@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
-import type { SitePage } from '../src/link-card.js';
+import type { LinkCardLayout, SitePage } from '../src/link-card.js';
 import {
   leftLinkCard,
   linkCard,
-  outsetLinkCard
+  outsetLinkCard,
+  wideLinkCard
 } from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { edit } from './support/edit.js';
@@ -21,6 +22,14 @@ const PAGE: SitePage = {
   datetime: '2026-11-28T09:15:00.000Z',
   date: '28 November 2026'
 };
+
+// The page as it is once it has a picture.
+const PICTURE = {
+  src: 'https://static.example/uploads/store/article-1200.jpg',
+  width: 1200,
+  height: 660
+};
+const PICTURED: SitePage = { ...PAGE, image: PICTURE };
 
 // A site whose own pages are its articles and its Contact page.
 function isSitePage(url: string) {
@@ -63,7 +72,7 @@ const linked = (url: string, text = url) =>
 
 describe('link card', () => {
   test('reads each sample back and writes it out as it came', () => {
-    for (const sample of [linkCard, outsetLinkCard, leftLinkCard]) {
+    for (const sample of [linkCard, outsetLinkCard, wideLinkCard, leftLinkCard]) {
       expect(editCards(sample).getHTML()).toBe(sample);
     }
   });
@@ -108,11 +117,11 @@ describe('link card', () => {
       href: '/articles/the-harbour-reopens',
       title: PAGE.title,
       layout: 'wide-left',
-      width: 25,
+      width: 33,
       label: 'related'
     });
     expect(editor.getHTML()).toContain(
-      '<a class="tiptap-link-card tiptap-align-wide-left" href="/articles/the-harbour-reopens" style="--tiptap-width: 25%;">' +
+      '<a class="tiptap-link-card tiptap-align-wide-left" href="/articles/the-harbour-reopens" style="--tiptap-width: 33%;">' +
         '<span class="tiptap-link-card-title">The harbour reopens after the storm</span>' +
         '<time datetime="2026-11-28T09:15:00.000Z">28 November 2026</time></a>'
     );
@@ -126,6 +135,24 @@ describe('link card', () => {
         false
       );
     }
+  });
+
+  test('makes a card at the layout and width its options give, at the nearest of its widths', () => {
+    const made = (initialLayout: LinkCardLayout, initialWidth: number) => {
+      const editor = inFirstLine(
+        edit(
+          linked(ARTICLE),
+          TiptapEssentials.configure({
+            linkCard: { isSitePage, initialLayout, initialWidth }
+          })
+        )
+      );
+      editor.commands.setLinkCard(PAGE);
+      return cardAttributes(editor);
+    };
+
+    expect(made('right', 40)).toMatchObject({ layout: 'right', width: 33 });
+    expect(made('left', 100)).toMatchObject({ layout: 'center', width: null });
   });
 
   test('turns a card back into its link', () => {
@@ -206,6 +233,84 @@ describe('link card', () => {
     expect(
       editor.commands.refreshLinkCard({ ...PAGE, href: '/articles/other' })
     ).toBe(false);
+  });
+
+  test('leaves its picture out, written and read without it under a class saying so', () => {
+    const editor = selectCard(editCards(outsetLinkCard));
+
+    expect(editor.commands.hideLinkCardImage()).toBe(true);
+    expect(cardAttributes(editor)).toMatchObject({
+      image: null,
+      showsImage: false
+    });
+    expect(editor.getHTML()).toContain(
+      outsetLinkCard
+        .replace(/<picture>.*<\/picture>/, '')
+        .replace(
+          'tiptap-align-outset-right',
+          'tiptap-align-outset-right tiptap-link-card-without-image'
+        )
+    );
+    expect(editor.commands.hideLinkCardImage()).toBe(false);
+    expect(
+      selectCard(editCards(leftLinkCard)).commands.hideLinkCardImage()
+    ).toBe(false);
+
+    const marked = editCards(
+      outsetLinkCard.replace(
+        'tiptap-align-outset-right',
+        'tiptap-align-outset-right tiptap-link-card-without-image'
+      )
+    );
+    expect(marked.getHTML()).not.toContain('<picture>');
+  });
+
+  test('keeps a picture it leaves out as its page is copied again, until the page has none', () => {
+    const editor = selectCard(editCards(wideLinkCard));
+
+    editor.commands.refreshLinkCard({
+      ...PICTURED,
+      title: 'The harbour reopens'
+    });
+    expect(cardAttributes(editor)).toMatchObject({
+      title: 'The harbour reopens',
+      image: null,
+      showsImage: false
+    });
+
+    editor.commands.refreshLinkCard(PAGE);
+    expect(cardAttributes(editor)).toMatchObject({
+      image: null,
+      showsImage: true
+    });
+  });
+
+  test('shows a picture it leaves out once its page is copied again', () => {
+    const editor = selectCard(editCards(wideLinkCard));
+
+    expect(
+      editor.commands.showLinkCardImage({
+        ...PICTURED,
+        href: '/articles/other'
+      })
+    ).toBe(false);
+    expect(editor.commands.showLinkCardImage(PICTURED)).toBe(true);
+    expect(cardAttributes(editor)).toMatchObject({
+      image: PICTURE,
+      showsImage: true
+    });
+    expect(editor.getHTML()).toContain(
+      '<a class="tiptap-link-card tiptap-align-wide-left" href="/articles/the-harbour-reopens" style="--tiptap-width: 33%;">' +
+        `<picture><img src="${PICTURE.src}" alt="" width="1200" height="660"></picture>`
+    );
+    expect(editor.commands.showLinkCardImage(PICTURED)).toBe(false);
+
+    const bare = selectCard(editCards(wideLinkCard));
+    bare.commands.showLinkCardImage(PAGE);
+    expect(cardAttributes(bare)).toMatchObject({
+      image: null,
+      showsImage: true
+    });
   });
 
   test('draws its title as text', () => {
