@@ -7,6 +7,40 @@ import { getStyleProperty } from '@tiptap/core';
  * the widths its node is given, none for the column's whole width.
  */
 
+/**
+ * Where a card stands, a link card or a file card: in its column, at its
+ * centre or floated to one side with the text wrapping it, or floated to one
+ * side and reaching past the column, outset as far as the page's picture and
+ * wide as far as the page, as a figure does.
+ */
+export type CardLayout =
+  | 'center'
+  | 'left'
+  | 'right'
+  | 'outset-left'
+  | 'outset-right'
+  | 'wide-left'
+  | 'wide-right';
+
+export const CARD_LAYOUTS: readonly CardLayout[] = [
+  'center',
+  'left',
+  'right',
+  'outset-left',
+  'outset-right',
+  'wide-left',
+  'wide-right'
+];
+
+/** A card's layout, read from its class: at its column's centre without one. */
+export function cardLayoutOf(element: HTMLElement): CardLayout {
+  return (
+    CARD_LAYOUTS.find((layout) =>
+      element.classList.contains(`tiptap-align-${layout}`)
+    ) ?? 'center'
+  );
+}
+
 // What a block as wide as its column is narrowed to as it is set to one side
 // of it, leaving the text room to wrap it.
 const FLOATED_WIDTH = 50;

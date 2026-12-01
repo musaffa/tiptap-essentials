@@ -6,6 +6,12 @@ export type { BlockSpacingOptions } from './block-spacing.js';
 export { Color } from './color.js';
 export type { ColorOptions } from './color.js';
 export { Document } from './document.js';
+export { FileCard } from './file-card.js';
+export type {
+  FileAttributes,
+  FileCardOptions,
+  FileKind
+} from './file-card.js';
 export { Figcaption, Figure, FigureImage } from './figure.js';
 export type {
   FigureAttributes,
@@ -31,9 +37,9 @@ export type {
 } from './image.js';
 export { LineHeight } from './line-height.js';
 export { LinkCard } from './link-card.js';
+export type { CardLayout } from './layouts.js';
 export type {
   LinkCardLabel,
-  LinkCardLayout,
   LinkCardOptions,
   SitePage
 } from './link-card.js';

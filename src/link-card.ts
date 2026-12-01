@@ -12,7 +12,14 @@ import {
   TextSelection,
   type Selection
 } from '@tiptap/pm/state';
-import { attributesAtWidth, shareOf, widthAtLayout } from './layouts.js';
+import {
+  attributesAtWidth,
+  CARD_LAYOUTS,
+  cardLayoutOf,
+  shareOf,
+  widthAtLayout,
+  type CardLayout
+} from './layouts.js';
 import {
   isFromHost,
   sourcesOf,
@@ -20,33 +27,8 @@ import {
   type PictureSource
 } from './image.js';
 
-/**
- * Where a card stands: in its column, at its centre or floated to one side
- * with the text wrapping it, or floated to one side and reaching past the
- * column, outset as far as the page's picture and wide as far as the page, as
- * a figure does.
- */
-export type LinkCardLayout =
-  | 'center'
-  | 'left'
-  | 'right'
-  | 'outset-left'
-  | 'outset-right'
-  | 'wide-left'
-  | 'wide-right';
-
 /** The words a card's stylesheet draws at its foot, telling it is a link. */
 export type LinkCardLabel = 'related' | 'read-more' | 'also-read';
-
-const LAYOUTS: readonly LinkCardLayout[] = [
-  'center',
-  'left',
-  'right',
-  'outset-left',
-  'outset-right',
-  'wide-left',
-  'wide-right'
-];
 
 const LABELS: readonly LinkCardLabel[] = ['related', 'read-more', 'also-read'];
 
@@ -88,7 +70,7 @@ export interface LinkCardOptions {
   widths: number[];
 
   /** Where a card made of a link stands. */
-  initialLayout: LinkCardLayout;
+  initialLayout: CardLayout;
 
   /**
    * The share of its column a card made of a link takes, in percent, held to
@@ -115,7 +97,7 @@ declare module '@tiptap/core' {
        * Sets the layout of the card selected. One as wide as its column set
        * to one side, or outset, is narrowed to half of it.
        */
-      setLinkCardLayout: (layout: LinkCardLayout) => ReturnType;
+      setLinkCardLayout: (layout: CardLayout) => ReturnType;
       /**
        * Sizes the card selected at the step of its `widths` nearest
        * `width`. One at one side sized to its column's whole width moves to
@@ -231,7 +213,7 @@ export const LinkCard = Node.create<LinkCardOptions>({
       },
       layout: {
         default: 'center',
-        parseHTML: (element) => layoutOf(element),
+        parseHTML: (element) => cardLayoutOf(element),
         rendered: false
       },
       width: {
@@ -367,7 +349,7 @@ export const LinkCard = Node.create<LinkCardOptions>({
 
       setLinkCardLayout: (layout) =>
         change((card) =>
-          LAYOUTS.includes(layout)
+          CARD_LAYOUTS.includes(layout)
             ? {
                 layout,
                 width: widthAtLayout(
@@ -381,7 +363,7 @@ export const LinkCard = Node.create<LinkCardOptions>({
 
       setLinkCardWidth: (width) =>
         change((card) =>
-          attributesAtWidth(card.attrs['layout'] as LinkCardLayout, width, widths)
+          attributesAtWidth(card.attrs['layout'] as CardLayout, width, widths)
         ),
 
       setLinkCardLabel: (label) =>
@@ -664,14 +646,6 @@ function titleOf(element: HTMLElement) {
   );
 }
 
-function layoutOf(element: HTMLElement): LinkCardLayout {
-  return (
-    LAYOUTS.find((layout) =>
-      element.classList.contains(`tiptap-align-${layout}`)
-    ) ?? 'center'
-  );
-}
-
 function labelOf(element: HTMLElement): LinkCardLabel {
   return (
     LABELS.find((label) =>
@@ -728,7 +702,7 @@ function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
     showsImage: boolean;
     datetime: string | null;
     date: string | null;
-    layout: LinkCardLayout;
+    layout: CardLayout;
     width: number | null;
     label: LinkCardLabel;
   };

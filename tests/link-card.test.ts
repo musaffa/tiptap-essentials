@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
-import type { LinkCardLayout, SitePage } from '../src/link-card.js';
+import type { CardLayout } from '../src/layouts.js';
+import type { SitePage } from '../src/link-card.js';
 import {
   leftLinkCard,
   linkCard,
@@ -138,7 +139,7 @@ describe('link card', () => {
   });
 
   test('makes a card at the layout and width its options give, at the nearest of its widths', () => {
-    const made = (initialLayout: LinkCardLayout, initialWidth: number) => {
+    const made = (initialLayout: CardLayout, initialWidth: number) => {
       const editor = inFirstLine(
         edit(
           linked(ARTICLE),

@@ -22,6 +22,7 @@ import { AutoDirection } from './auto-direction.js';
 import { BlockSpacing, type BlockSpacingOptions } from './block-spacing.js';
 import { Color, type ColorOptions } from './color.js';
 import { Document } from './document.js';
+import { FileCard, type FileCardOptions } from './file-card.js';
 import { Figure, type FigureOptions } from './figure.js';
 import { FontSize, type FontSizeOptions } from './font-size.js';
 import { Footnote } from './footnote.js';
@@ -81,6 +82,11 @@ export interface TiptapEssentialsOptions {
    */
   linkCard: Part<LinkCardOptions>;
   /**
+   * The file card's options, its `widths` the figure's and its `host` the
+   * image's unless given.
+   */
+  fileCard: Part<FileCardOptions>;
+  /**
    * tiptap-footnotes' notes, numbered and gathered at the document's end, each
    * linked to its reference where it is cited: the list, a note and a
    * reference go only together. A document of the site's own, StarterKit's
@@ -126,6 +132,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       figure: {},
       gallery: {},
       linkCard: {},
+      fileCard: {},
       footnotes: {},
       youtube: {},
       plainSpaces: {},
@@ -152,6 +159,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       figure,
       gallery,
       linkCard,
+      fileCard,
       footnotes,
       youtube,
       plainSpaces,
@@ -163,7 +171,8 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       plainTextPaste
     } = this.options;
     const extensions: AnyExtension[] = [];
-    const holdsFigures = figure !== false || linkCard !== false;
+    const holdsFigures =
+      figure !== false || linkCard !== false || fileCard !== false;
     const holdsNotes = footnotes !== false;
     // A figure, a card or the notes need a document that holds them, which
     // StarterKit's does not.
@@ -291,6 +300,16 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
           host: image === false ? null : (image.host ?? null),
           ...(figure !== false && figure.widths && { widths: figure.widths }),
           ...linkCard
+        })
+      );
+    }
+
+    if (fileCard !== false) {
+      extensions.push(
+        FileCard.configure({
+          host: image === false ? null : (image.host ?? null),
+          ...(figure !== false && figure.widths && { widths: figure.widths }),
+          ...fileCard
         })
       );
     }

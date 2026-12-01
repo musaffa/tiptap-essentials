@@ -117,6 +117,53 @@ export const leftLinkCard =
   '<a class="tiptap-link-card tiptap-align-left tiptap-link-card-label-also-read" href="/contact" style="--tiptap-width: 50%;">' +
   '<span class="tiptap-link-card-title">Contact Us</span></a>';
 
+// A file's card, its parts as the card writes them.
+const fileCardOf = (
+  kind: string | null,
+  layout: string,
+  width: number | null,
+  [file, name, details]: [string, string, string]
+) =>
+  `<a class="tiptap-file-card${kind ? ` tiptap-file-card-${kind}` : ''} tiptap-align-${layout}" ` +
+  `href="https://static.example/uploads/store/${file}" target="_blank"` +
+  `${width ? ` style="--tiptap-width: ${width}%;"` : ''} rel="noopener">` +
+  `<span class="tiptap-file-card-name">${name}</span>` +
+  `<span class="tiptap-file-card-details">${details}</span>` +
+  '<span class="tiptap-file-card-new-tab">(opens in a new tab)</span></a>';
+
+// A card as it goes in, centred at half its column.
+export const fileCard = fileCardOf('pdf', 'center', 50, [
+  'report.pdf',
+  'Annual report 2025',
+  'PDF · 1.2 MB'
+]);
+
+export const wordFileCard = fileCardOf('word', 'left', 33, [
+  'minutes.docx',
+  'Minutes of the harbour board',
+  'DOCX · 48 KB'
+]);
+
+export const excelFileCard = fileCardOf('excel', 'outset-right', 25, [
+  'tonnage.xlsx',
+  'Tonnage by month',
+  'XLSX · 312 KB'
+]);
+
+export const powerpointFileCard = fileCardOf('powerpoint', 'wide-left', 33, [
+  'plans.pptx',
+  'Plans for the new quay',
+  'PPTX · 5.6 MB'
+]);
+
+// A card of a file no program's icon draws, at its column's whole width,
+// which writes none.
+export const plainFileCard = fileCardOf(null, 'center', null, [
+  'arrivals.csv',
+  'Arrivals this week',
+  'CSV · 2 KB'
+]);
+
 // A table no line has moved, its columns at even shares.
 export const table =
   '<div class="table-responsive" role="region" tabindex="0" aria-label="Table">' +
