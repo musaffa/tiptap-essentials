@@ -7,6 +7,8 @@ export { Color } from './color.js';
 export type { ColorOptions } from './color.js';
 export { Document } from './document.js';
 export { FileCard } from './file-card.js';
+export { FileDrop } from './file-drop.js';
+export type { FileDropOptions } from './file-drop.js';
 export type {
   FileAttributes,
   FileCardOptions,

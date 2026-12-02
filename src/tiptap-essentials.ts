@@ -23,6 +23,7 @@ import { BlockSpacing, type BlockSpacingOptions } from './block-spacing.js';
 import { Color, type ColorOptions } from './color.js';
 import { Document } from './document.js';
 import { FileCard, type FileCardOptions } from './file-card.js';
+import { FileDrop, type FileDropOptions } from './file-drop.js';
 import { Figure, type FigureOptions } from './figure.js';
 import { FontSize, type FontSizeOptions } from './font-size.js';
 import { Footnote } from './footnote.js';
@@ -106,6 +107,11 @@ export interface TiptapEssentialsOptions {
   officePaste: Record<string, never> | false;
   pasteCleanup: Record<string, never> | false;
   plainTextPaste: Record<string, never> | false;
+  /**
+   * Files dropped or pasted, handed to `onFiles`, its `host` the image's
+   * unless given; nothing is taken until `onFiles` is.
+   */
+  fileDrop: Part<FileDropOptions>;
 }
 
 /**
@@ -141,7 +147,8 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       autoDirection: {},
       officePaste: {},
       pasteCleanup: {},
-      plainTextPaste: {}
+      plainTextPaste: {},
+      fileDrop: {}
     };
   },
 
@@ -168,7 +175,8 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       autoDirection,
       officePaste,
       pasteCleanup,
-      plainTextPaste
+      plainTextPaste,
+      fileDrop
     } = this.options;
     const extensions: AnyExtension[] = [];
     const holdsFigures =
@@ -350,6 +358,15 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
 
     if (plainTextPaste !== false) {
       extensions.push(PlainTextPaste);
+    }
+
+    if (fileDrop !== false) {
+      extensions.push(
+        FileDrop.configure({
+          host: image === false ? null : (image.host ?? null),
+          ...fileDrop
+        })
+      );
     }
 
     return extensions;
