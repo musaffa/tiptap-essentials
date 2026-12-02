@@ -14,6 +14,7 @@ import {
   type Transaction
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { dragToMove } from './drag-to-move.js';
 import { creditText, figureAt, placeAfter } from './figure.js';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
 
@@ -30,11 +31,6 @@ const LAYOUTS: readonly GalleryLayout[] = ['column', 'outset', 'wide', 'full'];
 // over its height: one past either is drawn cropped to it.
 const NARROWEST_RATIO = 0.05;
 const WIDEST_RATIO = 20;
-
-// What an image of a gallery carries while it is dragged, in place of the
-// browser's own data, its URL and its markup, which a drop anywhere else in
-// the editor would put in as a copy of it.
-const DRAGGED_IMAGE = 'application/x-tiptap-gallery-image';
 
 export interface GalleryOptions {
   /** The most images a gallery holds: an insert or an addition past it is refused. */
@@ -433,11 +429,7 @@ export const Gallery = Node.create<GalleryOptions>({
                   )
                 ])
               : null;
-          },
-          // An image dragged out of its gallery goes nowhere: its gallery
-          // takes it back only among its images.
-          handleDrop: (_view, event) =>
-            event.dataTransfer?.types.includes(DRAGGED_IMAGE) ?? false
+          }
         }
       }),
       new Plugin({
@@ -490,8 +482,9 @@ export const Gallery = Node.create<GalleryOptions>({
 
 /**
  * The box a gallery's images stand in, which the page's stylesheet lays out
- * in rows. In the editor, an image of it dragged to another place among them
- * moves there.
+ * in rows. In the editor, an image of it is dragged to another place among
+ * them, the others gliding aside as it passes, and carries
+ * `tiptap-dragged` while held.
  */
 export const GalleryImages = Node.create({
   name: 'galleryImages',
@@ -515,149 +508,51 @@ export const GalleryImages = Node.create({
       const dom = document.createElement('div');
       dom.className = 'tiptap-gallery-images';
 
-      // The image dragged, by its place among the images, and the one a drop
-      // would land beside, marked on its side.
-      let dragged: number | null = null;
-      let marked: HTMLElement | null = null;
-
-      const images = () => Array.from(dom.children) as HTMLElement[];
-
-      const unmark = () => {
-        marked?.classList.remove('tiptap-drop-before', 'tiptap-drop-after');
-        marked = null;
-      };
-
-      // Where a drop at the pointer puts the image, as a place among the
-      // images: beside the one nearest the pointer in its row, before it, or
-      // after it past its middle.
-      const placeAt = (event: DragEvent) => {
-        let nearest: {
-          index: number;
-          element: HTMLElement;
-          rect: DOMRect;
-          down: number;
-          across: number;
-        } | null = null;
-
-        for (const [index, element] of images().entries()) {
-          const rect = element.getBoundingClientRect();
-          const down = Math.max(
-            rect.top - event.clientY,
-            0,
-            event.clientY - rect.bottom
-          );
-          const across = Math.max(
-            rect.left - event.clientX,
-            0,
-            event.clientX - rect.right
-          );
-
-          if (
-            !nearest ||
-            down < nearest.down ||
-            (down === nearest.down && across < nearest.across)
-          ) {
-            nearest = { index, element, rect, down, across };
-          }
-        }
-
-        if (!nearest) {
-          return null;
-        }
-
-        const { index, element, rect } = nearest;
-        const after = event.clientX > rect.left + rect.width / 2;
-
-        return {
-          index: after ? index + 1 : index,
-          element,
-          side: after ? 'after' : 'before'
-        };
-      };
-
-      dom.addEventListener('dragstart', (event) => {
-        const index = images().findIndex((image) =>
-          image.contains(event.target as Element)
-        );
-
-        if (index < 0 || !event.dataTransfer) {
-          return;
-        }
-
-        dragged = index;
-        event.dataTransfer.clearData();
-        event.dataTransfer.setData(DRAGGED_IMAGE, String(index));
-        event.dataTransfer.effectAllowed = 'move';
-      });
-
-      dom.addEventListener('dragover', (event) => {
-        if (dragged === null) {
-          return;
-        }
-
-        event.preventDefault();
-        if (event.dataTransfer) {
-          event.dataTransfer.dropEffect = 'move';
-        }
-
-        const place = placeAt(event);
-        unmark();
-        if (place) {
-          place.element.classList.add(`tiptap-drop-${place.side}`);
-          marked = place.element;
-        }
-      });
-
-      dom.addEventListener('dragleave', (event) => {
-        if (!dom.contains(event.relatedTarget as Element | null)) {
-          unmark();
-        }
-      });
-
-      dom.addEventListener('drop', (event) => {
-        if (dragged === null) {
-          return;
-        }
-
-        event.preventDefault();
-
-        const from = dragged;
-        const place = placeAt(event);
+      const imageAt = (place: number) => {
         const pos = getPos();
-        dragged = null;
-        unmark();
 
-        if (!place || pos === undefined) {
-          return;
-        }
-
-        // Its place once taken out from among the images.
-        const to = place.index > from ? place.index - 1 : place.index;
-
-        editor
-          .chain()
-          .setNodeSelection(
-            positionAmong(pos, editor.state.doc.nodeAt(pos)!, from)
-          )
-          .moveGalleryImageTo(to)
-          .focus()
-          .run();
-      });
-
-      dom.addEventListener('dragend', () => {
-        dragged = null;
-        unmark();
-      });
-
-      return {
-        dom,
-        contentDOM: dom,
-        // A drag among the images is the gallery's own, which ProseMirror
-        // would take as a move of the selection; any other is ProseMirror's.
-        stopEvent: (event) =>
-          dragged !== null &&
-          (event.type.startsWith('drag') || event.type === 'drop')
+        return pos === undefined
+          ? null
+          : positionAmong(pos, editor.state.doc.nodeAt(pos)!, place);
       };
+
+      const stopDragging = dragToMove(dom, {
+        canDrag: () => editor.isEditable,
+
+        onMove: (from, to) => {
+          const at = imageAt(from);
+
+          return (
+            at !== null &&
+            editor
+              .chain()
+              .setNodeSelection(at)
+              .moveGalleryImageTo(to)
+              .focus()
+              .run()
+          );
+        },
+
+        // Selected as ProseMirror selects a node clicked, which the drag
+        // keeps the press from.
+        onClick: (place) => {
+          const at = imageAt(place);
+          const { view } = editor;
+
+          if (at === null) {
+            return;
+          }
+
+          view.focus();
+          view.dispatch(
+            view.state.tr
+              .setSelection(NodeSelection.create(view.state.doc, at))
+              .setMeta('pointer', true)
+          );
+        }
+      });
+
+      return { dom, contentDOM: dom, destroy: stopDragging };
     };
   }
 });
