@@ -10,12 +10,15 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 /**
  * A table's lines, picked and dragged to size its columns and its rows. A
- * press within `REACH` of the line after a column, or of the line under a
+ * press within its reach of the line after a column, or of the line under a
  * row, picks it, and a drag in the same press moves it: the columns either
  * side trade their shares of the table's width, and the row takes a height in
  * em of its text. A press where the two meet picks both. A column stops at
  * the least its words and padding take, and a row at its text, where it keeps
  * no height of its own. The table's left, right and top edges are no lines.
+ *
+ * A finger presses as a mouse does, its press reaching further (`LineReach`),
+ * and the page does not scroll under a finger that picked a line.
  *
  * The classes it gives, which the page's stylesheet draws, are
  * `tiptap-cursor-cell` on the cell the cursor is in; `tiptap-handle-right`
@@ -25,8 +28,18 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
  * the pointer is over a line.
  */
 
-// How near a line, either side of it, a press picks it.
-const REACH = 4;
+/**
+ * How near a line, either side of it, a press picks it, by what presses: a
+ * finger as far as half the 44px a finger's target takes, a mouse or a pen a
+ * few pixels.
+ */
+export interface LineReach {
+  mouse: number;
+  pen: number;
+  touch: number;
+}
+
+export const LINE_REACH: LineReach = { mouse: 4, pen: 4, touch: 22 };
 
 // How far a press moves before it is a drag rather than a click.
 const SLOP = 3;
@@ -66,7 +79,10 @@ export const tableSizingKey = new PluginKey<SizingState>('tableSizing');
 // A drag in progress in an editor, which Escape cancels.
 const drags = new WeakMap<EditorView, { cancel: () => void }>();
 
-export function tableSizing() {
+export function tableSizing(lineReach: LineReach = LINE_REACH) {
+  const reachOf = (event: PointerEvent) =>
+    lineReach[event.pointerType as keyof LineReach] ?? lineReach.mouse;
+
   return new Plugin<SizingState>({
     key: tableSizingKey,
 
@@ -117,25 +133,47 @@ export function tableSizing() {
       },
 
       handleDOMEvents: {
-        mousemove(view, event) {
-          if (!drags.has(view)) {
-            hover(view, linesAt(view, event));
+        // A finger has no pointer resting over a line to show the way it
+        // drags.
+        pointermove(view, event) {
+          if (!drags.has(view) && event.pointerType !== 'touch') {
+            hover(view, linesAt(view, event, reachOf(event)));
           }
           return false;
         },
 
-        mouseleave(view) {
+        pointerleave(view) {
           if (!drags.has(view)) {
             hover(view, null);
           }
           return false;
         },
 
-        mousedown: (view, event) => press(view, event)
+        pointerdown: (view, event) =>
+          press(view, event, linesAt(view, event, reachOf(event)))
       }
     },
 
-    view: (view) => ({ destroy: () => drags.get(view)?.cancel() })
+    // The page scrolls under a finger unless its touch is refused as it
+    // starts, which only a listener that is not passive can do; ProseMirror's
+    // own touch listeners are passive. A touch starts once its pointer is
+    // down, so a drag that press began is already on.
+    view(view) {
+      const holdPage = (event: TouchEvent) => {
+        if (drags.has(view)) {
+          event.preventDefault();
+        }
+      };
+
+      view.dom.addEventListener('touchstart', holdPage, { passive: false });
+
+      return {
+        destroy() {
+          view.dom.removeEventListener('touchstart', holdPage);
+          drags.get(view)?.cancel();
+        }
+      };
+    }
   });
 }
 
@@ -335,13 +373,11 @@ function hover(view: EditorView, lines: Lines | null) {
   }
 }
 
-function press(view: EditorView, event: MouseEvent) {
+function press(view: EditorView, event: PointerEvent, near: Lines | null) {
   const modified =
     event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
   const lines =
-    event.button === 0 && !modified && !drags.has(view)
-      ? linesAt(view, event)
-      : null;
+    event.button === 0 && !modified && !drags.has(view) ? near : null;
 
   if (!lines) {
     if (tableSizingKey.getState(view.state)?.picked) {
@@ -359,8 +395,9 @@ function press(view: EditorView, event: MouseEvent) {
 }
 
 // Follows the pointer until it is released, drawing the lines where it takes
-// them, and writes them there as one change.
-function drag(view: EditorView, start: MouseEvent, lines: Lines) {
+// them, and writes them there as one change. Another finger's moves are not
+// this drag's.
+function drag(view: EditorView, start: PointerEvent, lines: Lines) {
   const table = view.state.doc.nodeAt(lines.table)!;
   const element = tableElement(view, lines.table);
   const width = element?.getBoundingClientRect().width ?? 0;
@@ -378,7 +415,11 @@ function drag(view: EditorView, start: MouseEvent, lines: Lines) {
   const window = view.dom.ownerDocument.defaultView!;
   let drawn: Drawn | null = null;
 
-  const move = (event: MouseEvent) => {
+  const move = (event: PointerEvent) => {
+    if (event.pointerId !== start.pointerId) {
+      return;
+    }
+
     const x = event.clientX - start.clientX;
     const y = event.clientY - start.clientY;
 
@@ -397,12 +438,17 @@ function drag(view: EditorView, start: MouseEvent, lines: Lines) {
   };
 
   const stop = () => {
-    window.removeEventListener('mousemove', move);
-    window.removeEventListener('mouseup', release);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', cancelled);
     drags.delete(view);
   };
 
-  const release = () => {
+  const release = (event: PointerEvent) => {
+    if (event.pointerId !== start.pointerId) {
+      return;
+    }
+
     stop();
     if (drawn) {
       view.dispatch(
@@ -420,8 +466,15 @@ function drag(view: EditorView, start: MouseEvent, lines: Lines) {
     }
   };
 
-  window.addEventListener('mousemove', move);
-  window.addEventListener('mouseup', release);
+  const cancelled = (event: PointerEvent) => {
+    if (event.pointerId === start.pointerId) {
+      cancel();
+    }
+  };
+
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', cancelled);
   drags.set(view, { cancel });
 }
 
@@ -448,9 +501,13 @@ function written(state: EditorState, lines: Lines, drawn: Drawn) {
   return tr;
 }
 
-// The lines a pointer is within reach of, along the edges of the cell it is
+// The lines a pointer is within `reach` of, along the edges of the cell it is
 // over: none of the table's left, right or top edges.
-function linesAt(view: EditorView, event: MouseEvent): Lines | null {
+function linesAt(
+  view: EditorView,
+  event: PointerEvent,
+  reach: number
+): Lines | null {
   if (!view.editable || !(event.target instanceof Element)) {
     return null;
   }
@@ -483,15 +540,15 @@ function linesAt(view: EditorView, event: MouseEvent): Lines | null {
   const { clientX: x, clientY: y } = event;
 
   const column =
-    Math.abs(x - box.right) <= REACH && cell.right < map.width
+    Math.abs(x - box.right) <= reach && cell.right < map.width
       ? cell.right - 1
-      : Math.abs(x - box.left) <= REACH && cell.left > 0
+      : Math.abs(x - box.left) <= reach && cell.left > 0
         ? cell.left - 1
         : null;
   const row =
-    Math.abs(y - box.bottom) <= REACH
+    Math.abs(y - box.bottom) <= reach
       ? cell.bottom - 1
-      : Math.abs(y - box.top) <= REACH && cell.top > 0
+      : Math.abs(y - box.top) <= reach && cell.top > 0
         ? cell.top - 1
         : null;
 

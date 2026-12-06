@@ -55,7 +55,11 @@ export { Superscript } from './superscript.js';
 export { Table } from './table.js';
 export type { TableOptions } from './table.js';
 export { TableCell, TableHeader } from './table-cell.js';
-export { columnShares } from './table-sizing.js';
+export {
+  columnShares,
+  LINE_REACH,
+  type LineReach
+} from './table-sizing.js';
 export { TextStyle } from './text-style.js';
 export { Youtube } from './youtube.js';
 export type { YoutubeOptions } from './youtube.js';

@@ -22,11 +22,13 @@ import {
   leastRowHeight,
   leastShares,
   movedShares,
+  LINE_REACH,
   rowHeight,
   rowPosition,
   setShares,
   tableElement,
-  tableSizing
+  tableSizing,
+  type LineReach
 } from './table-sizing.js';
 
 export interface TableOptions extends TiptapTableOptions {
@@ -42,6 +44,12 @@ export interface TableOptions extends TiptapTableOptions {
    * `var(--tiptap-highlight-yellow)`. Any colour where null.
    */
   cellColors: string[] | null;
+
+  /**
+   * How near a line a press picks it to be dragged, by what presses: those
+   * given here in place of `LINE_REACH`'s.
+   */
+  lineReach: Partial<LineReach>;
 }
 
 declare module '@tiptap/core' {
@@ -102,7 +110,8 @@ export const Table = TiptapTable.extend<TableOptions>({
       ...this.parent!(),
       HTMLAttributes: { class: 'tiptap-table' },
       region: null,
-      cellColors: null
+      cellColors: null,
+      lineReach: {}
     };
   },
 
@@ -370,7 +379,9 @@ export const Table = TiptapTable.extend<TableOptions>({
   // selected and let go as it crossed them.
   addProseMirrorPlugins() {
     return [
-      ...(this.editor.isEditable ? [tableSizing()] : []),
+      ...(this.editor.isEditable
+        ? [tableSizing({ ...LINE_REACH, ...this.options.lineReach })]
+        : []),
       ...(this.parent?.() ?? [])
     ];
   }
