@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { CellSelection } from '@tiptap/pm/tables';
 import { TextSelection } from '@tiptap/pm/state';
 import type { FileAttributes } from '../src/file-card.js';
+import { CARD_LAYOUTS } from '../src/layouts.js';
 import {
   excelFileCard,
   fileCard,
@@ -279,5 +280,40 @@ describe('file card', () => {
 
     editor.commands.deleteFileCard();
     expect(cardAttributes(editor)).toBeNull();
+  });
+
+  test('draws its layout, its width and its handles on the box holding it, never on the card', () => {
+    const editor = selectCard(edit(wordFileCard));
+    const card = () =>
+      editor.view.dom.querySelector<HTMLElement>('a.tiptap-file-card')!;
+    const box = () => card().closest<HTMLElement>('[data-resize-container]')!;
+
+    expect(box().classList.contains('tiptap-align-left')).toBe(true);
+    expect(box().style.getPropertyValue('--tiptap-width')).toBe('33%');
+    expect(card().classList.contains('tiptap-align-left')).toBe(false);
+    expect(card().getAttribute('style')).toBeNull();
+
+    for (const layout of CARD_LAYOUTS) {
+      editor.commands.setFileCardLayout(layout);
+
+      expect(
+        [...box().classList].filter((name) => name.startsWith('tiptap-align-'))
+      ).toEqual([`tiptap-align-${layout}`]);
+      expect(
+        [...box().querySelectorAll('[data-resize-handle]')].map((handle) =>
+          handle.getAttribute('data-resize-handle')
+        )
+      ).toEqual(['left', 'right']);
+    }
+  });
+
+  test('draws the card again as its file is copied again', () => {
+    const editor = selectCard(edit(wordFileCard));
+
+    editor.commands.refreshFileCard({ ...FILE, name: 'Minutes, as approved' });
+
+    expect(
+      editor.view.dom.querySelector('.tiptap-file-card-name')?.textContent
+    ).toBe('Minutes, as approved');
   });
 });

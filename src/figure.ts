@@ -1,9 +1,4 @@
-import {
-  findParentNode,
-  Node,
-  ResizableNodeView,
-  type CommandProps
-} from '@tiptap/core';
+import { findParentNode, Node, type CommandProps } from '@tiptap/core';
 import {
   DOMSerializer,
   type DOMOutputSpec,
@@ -18,6 +13,7 @@ import {
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
 import { attributesAtWidth, shareOf, widthAtLayout } from './layouts.js';
+import { sizedBlockView } from './sized-block.js';
 
 /**
  * Where a figure stands: in its column, at its centre or floated to one side
@@ -206,112 +202,19 @@ export const Figure = Node.create<FigureOptions>({
 
   addNodeView() {
     return ({ node, editor, getPos }) => {
-      let drawn = node;
       // The picture and the caption, which ProseMirror draws.
       const element = document.createElement('div');
-
-      // Its classes are added and taken off one by one: ProseMirror draws the
-      // figure's selection and decorations as classes on it too.
-      const draw = (shown: ProseMirrorNode) => {
-        const { layout, width } = shown.attrs;
-        const { classList } = resizable.container;
-        classList.add('tiptap-figure');
-        for (const each of LAYOUTS) {
-          classList.toggle(`tiptap-align-${each}`, each === layout);
-        }
-        resizable.container.style.removeProperty('width');
-        if (width && SIZED.includes(layout as FigureLayout)) {
-          resizable.container.style.setProperty('--tiptap-width', `${width}%`);
-        } else {
-          resizable.container.style.removeProperty('--tiptap-width');
-        }
-      };
-
-      // The width of the column the figure stands in, which its share is of:
-      // none where it stands in none, or in one drawn without a width.
-      const columnWidth = () => {
-        const column = resizable.container.parentElement;
-
-        if (!column) {
-          return null;
-        }
-
-        const style = getComputedStyle(column);
-        const width =
-          column.clientWidth -
-          parseFloat(style.paddingLeft) -
-          parseFloat(style.paddingRight);
-
-        return width > 0 ? width : null;
-      };
-      const narrowest = Math.min(...this.options.widths);
-      const widest = Math.max(...this.options.widths);
-
-      const resizable = new ResizableNodeView({
-        element,
-        contentElement: element,
+      const view = sizedBlockView({
         node,
         editor,
         getPos,
-        // Drawn on the figure itself, which the text wraps, rather than on
-        // what it holds, and held between the narrowest and the widest of
-        // the steps it is committed at.
-        onResize: (width) => {
-          const column = columnWidth();
-          const held =
-            column === null
-              ? width
-              : Math.min(
-                  Math.max(width, (column * narrowest) / 100),
-                  (column * widest) / 100
-                );
-
-          element.style.removeProperty('width');
-          element.style.removeProperty('height');
-          resizable.container.style.width = `${held}px`;
-        },
-        onCommit: (width) => {
-          const pos = getPos();
-          const column = columnWidth();
-
-          if (
-            pos === undefined ||
-            column === null ||
-            !SIZED.includes(drawn.attrs['layout'] as FigureLayout)
-          ) {
-            draw(drawn);
-            return;
-          }
-
-          const share = (100 * width) / column;
-
-          editor.view.dispatch(
-            editor.state.tr.setNodeMarkup(pos, undefined, {
-              ...drawn.attrs,
-              ...attributesAtWidth(
-                drawn.attrs['layout'] as FigureLayout,
-                share,
-                this.options.widths
-              )
-            })
-          );
-          draw(drawn);
-        },
-        onUpdate: (updated) => {
-          if (updated.type !== drawn.type) {
-            return false;
-          }
-
-          drawn = updated;
-          draw(updated);
-          return true;
-        },
-        options: { directions: ['left', 'right'] }
+        className: 'tiptap-figure',
+        layouts: LAYOUTS,
+        sizedLayouts: SIZED,
+        widths: this.options.widths,
+        element,
+        contentElement: element
       });
-      // It sizes what it is handed by a `width` attribute in pixels, which a
-      // figure holds as a share of its column.
-      element.style.removeProperty('width');
-      draw(node);
 
       // The picture's height, which the handles' bars are centred on rather
       // than on the picture and its caption together, measured again as the
@@ -321,35 +224,23 @@ export const Figure = Node.create<FigureOptions>({
         const picture = element.firstElementChild as HTMLElement | null;
 
         if (picture) {
-          resizable.container.style.setProperty(
+          view.dom.style.setProperty(
             '--tiptap-figure-picture-height',
             `${picture.offsetHeight}px`
           );
         } else {
-          resizable.container.style.removeProperty(
-            '--tiptap-figure-picture-height'
-          );
+          view.dom.style.removeProperty('--tiptap-figure-picture-height');
         }
       };
       const observer = new ResizeObserver(setPictureHeight);
       observer.observe(element);
 
       return {
-        dom: resizable.dom,
-        contentDOM: resizable.contentDOM,
-        update: (updated, decorations, innerDecorations) =>
-          resizable.update(updated, decorations, innerDecorations),
+        ...view,
         destroy: () => {
           observer.disconnect();
-          resizable.destroy();
-        },
-        // A drag redraws the figure's size and its handles' state as it goes,
-        // which are none of the text's: taken as a change to the document,
-        // they would redraw the figure and end the drag.
-        ignoreMutation: (mutation) =>
-          mutation.type !== 'selection' &&
-          (mutation.type === 'attributes' ||
-            !element.contains(mutation.target))
+          view.destroy();
+        }
       };
     };
   },

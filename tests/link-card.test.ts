@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
-import type { CardLayout } from '../src/layouts.js';
+import { CARD_LAYOUTS, type CardLayout } from '../src/layouts.js';
 import type { SitePage } from '../src/link-card.js';
 import {
   leftLinkCard,
@@ -324,5 +324,40 @@ describe('link card', () => {
     expect(
       editor.view.dom.querySelector('.tiptap-link-card-title')?.textContent
     ).toBe(title);
+  });
+
+  test('draws its layout, its width and its handles on the box holding it, never on the card', () => {
+    const editor = selectCard(editCards(leftLinkCard));
+    const card = () =>
+      editor.view.dom.querySelector<HTMLElement>('a.tiptap-link-card')!;
+    const box = () => card().closest<HTMLElement>('[data-resize-container]')!;
+
+    expect(box().classList.contains('tiptap-align-left')).toBe(true);
+    expect(box().style.getPropertyValue('--tiptap-width')).toBe('50%');
+    expect(card().classList.contains('tiptap-align-left')).toBe(false);
+    expect(card().getAttribute('style')).toBeNull();
+
+    for (const layout of CARD_LAYOUTS) {
+      editor.commands.setLinkCardLayout(layout);
+
+      expect(
+        [...box().classList].filter((name) => name.startsWith('tiptap-align-'))
+      ).toEqual([`tiptap-align-${layout}`]);
+      expect(
+        [...box().querySelectorAll('[data-resize-handle]')].map((handle) =>
+          handle.getAttribute('data-resize-handle')
+        )
+      ).toEqual(['left', 'right']);
+    }
+  });
+
+  test('draws the card again as its page is copied again', () => {
+    const editor = selectCard(editCards(outsetLinkCard));
+
+    editor.commands.refreshLinkCard({ ...PAGE, title: 'The harbour reopens' });
+
+    expect(
+      editor.view.dom.querySelector('.tiptap-link-card-title')?.textContent
+    ).toBe('The harbour reopens');
   });
 });

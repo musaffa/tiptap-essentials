@@ -20,6 +20,7 @@ import {
   widthAtLayout,
   type CardLayout
 } from './layouts.js';
+import { sizedBlockView } from './sized-block.js';
 import {
   isFromHost,
   sourcesOf,
@@ -251,19 +252,37 @@ export const LinkCard = Node.create<LinkCardOptions>({
     return cardSpec(node);
   },
 
-  // The card as the page draws it, out of the editor's tab order, which would
-  // otherwise reach its link before the menu beside the text, and opening
-  // nothing on a click, which would leave the editor for the page.
+  // The card as the page draws it, inside a box its layout, its width and its
+  // handles are drawn on: out of the editor's tab order, which would otherwise
+  // reach its link before the menu beside the text, and opening nothing on a
+  // click, which would leave the editor for the page.
   addNodeView() {
-    return ({ node }) => {
-      const dom = DOMSerializer.renderSpec(document, cardSpec(node))
-        .dom as HTMLElement;
-      dom.tabIndex = -1;
-      dom.draggable = false;
-      dom.addEventListener('click', (event) => event.preventDefault());
-      dom.addEventListener('dragstart', (event) => event.preventDefault());
+    return ({ node, editor, getPos }) => {
+      const element = document.createElement('div');
+      const drawCard = (shown: ProseMirrorNode) => {
+        const card = DOMSerializer.renderSpec(
+          document,
+          cardSpec(shown, { placed: false })
+        ).dom as HTMLElement;
+        card.tabIndex = -1;
+        card.draggable = false;
+        card.addEventListener('click', (event) => event.preventDefault());
+        card.addEventListener('dragstart', (event) => event.preventDefault());
+        element.replaceChildren(card);
+      };
+      drawCard(node);
 
-      return { dom };
+      return sizedBlockView({
+        node,
+        editor,
+        getPos,
+        className: 'tiptap-link-card',
+        layouts: CARD_LAYOUTS,
+        sizedLayouts: CARD_LAYOUTS,
+        widths: this.options.widths,
+        element,
+        redraw: drawCard
+      });
     };
   },
 
@@ -684,7 +703,12 @@ function imageOf(card: HTMLElement, host: string | null): ImageAttributes | null
   };
 }
 
-function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
+// The card as a body writes it, or, not `placed`, without its layout and
+// width, which the editor draws on the box holding it.
+function cardSpec(
+  node: ProseMirrorNode,
+  { placed = true } = {}
+): DOMOutputSpec {
   const {
     href,
     title,
@@ -708,7 +732,7 @@ function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
   };
   const classes = [
     'tiptap-link-card',
-    `tiptap-align-${layout}`,
+    ...(placed ? [`tiptap-align-${layout}`] : []),
     ...(label === 'related' ? [] : [`tiptap-link-card-label-${label}`]),
     ...(showsImage ? [] : [WITHOUT_IMAGE])
   ];
@@ -718,7 +742,7 @@ function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
     {
       class: classes.join(' '),
       href,
-      style: width ? `--tiptap-width: ${width}%;` : null
+      style: placed && width ? `--tiptap-width: ${width}%;` : null
     },
     ...(image ? [pictureSpec(image)] : []),
     ['span', { class: 'tiptap-link-card-title' }, title],

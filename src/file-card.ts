@@ -20,6 +20,7 @@ import {
   widthAtLayout,
   type CardLayout
 } from './layouts.js';
+import { sizedBlockView } from './sized-block.js';
 
 /** The program a file is drawn as by its card's icon. */
 export type FileKind = 'pdf' | 'word' | 'excel' | 'powerpoint';
@@ -193,19 +194,37 @@ export const FileCard = Node.create<FileCardOptions>({
     return cardSpec(node);
   },
 
-  // The card as the page draws it, out of the editor's tab order, which would
-  // otherwise reach its link before the menu beside the text, and opening
-  // nothing on a click, which would open the file over the editor.
+  // The card as the page draws it, inside a box its layout, its width and its
+  // handles are drawn on: out of the editor's tab order, which would otherwise
+  // reach its link before the menu beside the text, and opening nothing on a
+  // click, which would open the file over the editor.
   addNodeView() {
-    return ({ node }) => {
-      const dom = DOMSerializer.renderSpec(document, cardSpec(node))
-        .dom as HTMLElement;
-      dom.tabIndex = -1;
-      dom.draggable = false;
-      dom.addEventListener('click', (event) => event.preventDefault());
-      dom.addEventListener('dragstart', (event) => event.preventDefault());
+    return ({ node, editor, getPos }) => {
+      const element = document.createElement('div');
+      const drawCard = (shown: ProseMirrorNode) => {
+        const card = DOMSerializer.renderSpec(
+          document,
+          cardSpec(shown, { placed: false })
+        ).dom as HTMLElement;
+        card.tabIndex = -1;
+        card.draggable = false;
+        card.addEventListener('click', (event) => event.preventDefault());
+        card.addEventListener('dragstart', (event) => event.preventDefault());
+        element.replaceChildren(card);
+      };
+      drawCard(node);
 
-      return { dom };
+      return sizedBlockView({
+        node,
+        editor,
+        getPos,
+        className: 'tiptap-file-card',
+        layouts: CARD_LAYOUTS,
+        sizedLayouts: CARD_LAYOUTS,
+        widths: this.options.widths,
+        element,
+        redraw: drawCard
+      });
     };
   },
 
@@ -482,7 +501,12 @@ function kindOf(card: HTMLElement): FileKind | null {
   );
 }
 
-function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
+// The card as a body writes it, or, not `placed`, without its layout and
+// width, which the editor draws on the box holding it.
+function cardSpec(
+  node: ProseMirrorNode,
+  { placed = true } = {}
+): DOMOutputSpec {
   const { href, name, details, kind, layout, width } = node.attrs as {
     href: string;
     name: string;
@@ -494,7 +518,7 @@ function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
   const classes = [
     'tiptap-file-card',
     ...(kind ? [`tiptap-file-card-${kind}`] : []),
-    `tiptap-align-${layout}`
+    ...(placed ? [`tiptap-align-${layout}`] : [])
   ];
 
   // `rel` last, where the API puts the `noopener` it gives a link opening a
@@ -507,7 +531,7 @@ function cardSpec(node: ProseMirrorNode): DOMOutputSpec {
       // same addresses as one read from a body.
       href: isWebAddress(href) ? href : null,
       target: '_blank',
-      style: width ? `--tiptap-width: ${width}%;` : null,
+      style: placed && width ? `--tiptap-width: ${width}%;` : null,
       rel: 'noopener'
     },
     ['span', { class: 'tiptap-file-card-name' }, name],
