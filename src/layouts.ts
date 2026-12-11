@@ -1,4 +1,10 @@
-import { getStyleProperty } from '@tiptap/core';
+import {
+  callOrReturn,
+  getExtensionField,
+  getStyleProperty,
+  type Node
+} from '@tiptap/core';
+import type { NodeType } from '@tiptap/pm/model';
 
 /*
  * Where a block stands beside the text: the rules a figure's layouts and a
@@ -6,6 +12,57 @@ import { getStyleProperty } from '@tiptap/core';
  * sized by a share of its column writes it as `--tiptap-width: 50%`, one of
  * the widths its node is given, none for the column's whole width.
  */
+
+/**
+ * Where a block placed by a layout can stand: the layouts it takes, those it
+ * is sized in by a share of its column, and the widths it takes there, in
+ * percent of its column. Its node names it in its schema, as `placement`,
+ * where its node view and the drag that moves it read it.
+ */
+export interface Placement {
+  layouts: readonly string[];
+  sizedLayouts: readonly string[];
+  widths: readonly number[];
+}
+
+declare module '@tiptap/core' {
+  interface NodeConfig<Options, Storage> {
+    /**
+     * Where a block placed by a layout can stand, carried into its schema by
+     * `placementInSchema`.
+     */
+    placement?:
+      | Placement
+      | ((this: {
+          name: string;
+          options: Options;
+          storage: Storage;
+        }) => Placement);
+  }
+}
+
+/**
+ * A node's `placement` carried into its schema: a node placed by a layout
+ * reads it in as its `extendNodeSchema`, which Tiptap asks of every node.
+ */
+export function placementInSchema(extension: Node) {
+  const context = {
+    name: extension.name,
+    options: extension.options,
+    storage: extension.storage
+  };
+
+  return {
+    placement: callOrReturn(
+      getExtensionField(extension, 'placement', context)
+    ) as Placement | undefined
+  };
+}
+
+/** Where a node's blocks can stand, none for a node no layout places. */
+export function placementOf(type: NodeType): Placement | null {
+  return (type.spec['placement'] as Placement | undefined) ?? null;
+}
 
 /**
  * Where a card stands, a link card or a file card: in its column, at its
@@ -50,7 +107,7 @@ const FLOATED_WIDTH = 50;
  * column: only one of the widths, and none for the column's whole width, which
  * is written as none.
  */
-export function shareOf(element: HTMLElement, widths: number[]) {
+export function shareOf(element: HTMLElement, widths: readonly number[]) {
   const width = Number(
     /^(\d+)%$/.exec(getStyleProperty(element, '--tiptap-width') ?? '')?.[1]
   );
@@ -70,6 +127,22 @@ export function isAtSide(layout: string) {
   ].includes(layout);
 }
 
+// How far past its column a block reaches, nearest first.
+const REACHES = ['outset', 'wide', 'full'];
+
+/**
+ * How far past its column a layout reaches its block, as a rung counted out
+ * from the column: none within it, then outset, wide and full, at a side or
+ * past both ends.
+ */
+export function reachOf(layout: string) {
+  return (
+    REACHES.findIndex(
+      (reach) => layout === reach || layout.startsWith(`${reach}-`)
+    ) + 1
+  );
+}
+
 /**
  * A sized block's width as it moves to a layout: one as wide as its column
  * set to one side is narrowed to half of it, leaving the text room to wrap
@@ -78,7 +151,7 @@ export function isAtSide(layout: string) {
 export function widthAtLayout(
   layout: string,
   width: number | null,
-  widths: number[]
+  widths: readonly number[]
 ) {
   return isAtSide(layout) && width === null
     ? keptWidth(FLOATED_WIDTH, widths)
@@ -87,7 +160,7 @@ export function widthAtLayout(
 
 // The step nearest a width, as a block keeps it: none for its column's whole
 // width.
-function keptWidth(width: number, widths: number[]) {
+function keptWidth(width: number, widths: readonly number[]) {
   const step = widths.reduce((nearest, candidate) =>
     Math.abs(candidate - width) < Math.abs(nearest - width)
       ? candidate
@@ -105,7 +178,7 @@ function keptWidth(width: number, widths: number[]) {
 export function attributesAtWidth<Layout extends string>(
   layout: Layout,
   width: number,
-  widths: number[]
+  widths: readonly number[]
 ) {
   const kept = keptWidth(width, widths);
 

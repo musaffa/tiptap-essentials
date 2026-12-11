@@ -16,6 +16,7 @@ import {
   attributesAtWidth,
   CARD_LAYOUTS,
   cardLayoutOf,
+  placementInSchema,
   shareOf,
   widthAtLayout,
   type CardLayout
@@ -172,6 +173,16 @@ export const LinkCard = Node.create<LinkCardOptions>({
     };
   },
 
+  placement() {
+    return {
+      layouts: CARD_LAYOUTS,
+      sizedLayouts: CARD_LAYOUTS,
+      widths: this.options.widths
+    };
+  },
+
+  extendNodeSchema: placementInSchema,
+
   addAttributes() {
     const { widths, host } = this.options;
 
@@ -277,9 +288,6 @@ export const LinkCard = Node.create<LinkCardOptions>({
         editor,
         getPos,
         className: 'tiptap-link-card',
-        layouts: CARD_LAYOUTS,
-        sizedLayouts: CARD_LAYOUTS,
-        widths: this.options.widths,
         element,
         redraw: drawCard
       });

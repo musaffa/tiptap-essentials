@@ -22,6 +22,7 @@ import { AutoDirection } from './auto-direction.js';
 import { BlockSpacing, type BlockSpacingOptions } from './block-spacing.js';
 import { Color, type ColorOptions } from './color.js';
 import { Document } from './document.js';
+import { DragToPlace } from './drag-to-place.js';
 import { FileCard, type FileCardOptions } from './file-card.js';
 import { FileDrop, type FileDropOptions } from './file-drop.js';
 import { Figure, type FigureOptions } from './figure.js';
@@ -88,6 +89,11 @@ export interface TiptapEssentialsOptions {
    */
   fileCard: Part<FileCardOptions>;
   /**
+   * Figures, galleries and cards dragged into place, and moved up and down
+   * from their menus and the keyboard: taken in only where any of them is.
+   */
+  dragToPlace: Record<string, never> | false;
+  /**
    * tiptap-footnotes' notes, numbered and gathered at the document's end, each
    * linked to its reference where it is cited: the list, a note and a
    * reference go only together. A document of the site's own, StarterKit's
@@ -139,6 +145,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       gallery: {},
       linkCard: {},
       fileCard: {},
+      dragToPlace: {},
       footnotes: {},
       youtube: {},
       plainSpaces: {},
@@ -167,6 +174,7 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       gallery,
       linkCard,
       fileCard,
+      dragToPlace,
       footnotes,
       youtube,
       plainSpaces,
@@ -320,6 +328,10 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
           ...fileCard
         })
       );
+    }
+
+    if (holdsFigures && dragToPlace !== false) {
+      extensions.push(DragToPlace);
     }
 
     if (holdsNotes) {

@@ -16,6 +16,7 @@ import {
   attributesAtWidth,
   CARD_LAYOUTS,
   cardLayoutOf,
+  placementInSchema,
   shareOf,
   widthAtLayout,
   type CardLayout
@@ -137,6 +138,16 @@ export const FileCard = Node.create<FileCardOptions>({
     };
   },
 
+  placement() {
+    return {
+      layouts: CARD_LAYOUTS,
+      sizedLayouts: CARD_LAYOUTS,
+      widths: this.options.widths
+    };
+  },
+
+  extendNodeSchema: placementInSchema,
+
   addAttributes() {
     const { widths } = this.options;
 
@@ -219,9 +230,6 @@ export const FileCard = Node.create<FileCardOptions>({
         editor,
         getPos,
         className: 'tiptap-file-card',
-        layouts: CARD_LAYOUTS,
-        sizedLayouts: CARD_LAYOUTS,
-        widths: this.options.widths,
         element,
         redraw: drawCard
       });

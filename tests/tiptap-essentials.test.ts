@@ -32,6 +32,21 @@ describe('TiptapEssentials', () => {
     expect(names({ footnotes: false })).not.toContain('footnoteReference');
   });
 
+  test('drags figures, galleries and cards into place where any of them is, and nowhere else', () => {
+    const names = (options: object) =>
+      edit(
+        '',
+        TiptapEssentials.configure(options)
+      ).extensionManager.extensions.map((extension) => extension.name);
+
+    expect(names({})).toContain('dragToPlace');
+    expect(names({ figure: false, fileCard: false })).toContain('dragToPlace');
+    expect(
+      names({ figure: false, linkCard: false, fileCard: false })
+    ).not.toContain('dragToPlace');
+    expect(names({ dragToPlace: false })).not.toContain('dragToPlace');
+  });
+
   test('reads notes back and writes them out as they came', () => {
     expect(edit(notes).getHTML()).toBe(notes);
   });

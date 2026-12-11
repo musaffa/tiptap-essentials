@@ -17,6 +17,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { dragToMove } from './drag-to-move.js';
 import { creditText, figureAt, placeAfter } from './figure.js';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
+import { placementInSchema } from './layouts.js';
 
 /**
  * Where a gallery stands: across its column, or reaching past it at both
@@ -116,6 +117,11 @@ export const Gallery = Node.create<GalleryOptions>({
   addOptions() {
     return { maxImages: 10, host: null };
   },
+
+  // Across its column or past both its ends, it takes no width.
+  placement: { layouts: LAYOUTS, sizedLayouts: [], widths: [] },
+
+  extendNodeSchema: placementInSchema,
 
   addExtensions() {
     return [GalleryImages, GalleryImage.configure({ host: this.options.host })];

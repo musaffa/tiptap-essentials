@@ -1,7 +1,7 @@
 import { ResizableNodeView, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { NodeView } from '@tiptap/pm/view';
-import { attributesAtWidth } from './layouts.js';
+import { attributesAtWidth, placementOf } from './layouts.js';
 
 export interface SizedBlockViewOptions {
   node: ProseMirrorNode;
@@ -10,15 +10,6 @@ export interface SizedBlockViewOptions {
 
   /** The block's class, which its box carries. */
   className: string;
-
-  /** Each layout the block takes, drawn on its box as `tiptap-align-…`. */
-  layouts: readonly string[];
-
-  /** The layouts it is sized in by a share of its column. */
-  sizedLayouts: readonly string[];
-
-  /** The widths it may take, in percent of its column. */
-  widths: number[];
 
   /** What the block draws, which its box holds. */
   element: HTMLElement;
@@ -37,19 +28,18 @@ export interface SizedBlockViewOptions {
  * The node view of a block sized by a share of its column, a figure or a card:
  * what the block draws, inside a box that stands for the block in the editor,
  * carrying its class, its layout and its width as the page's block does, with
- * a handle on either side, Tiptap's `ResizableNodeView`'s. A drag is held
- * between the narrowest and the widest of the block's widths, and committed
- * at the nearest of them, one at a side sized to its column's whole width
- * moving to its centre (`attributesAtWidth`).
+ * a handle on either side, Tiptap's `ResizableNodeView`'s. Its layouts, each
+ * drawn on its box as `tiptap-align-…`, and its widths are the ones its node
+ * names in its schema (`placement`). A drag is held between the narrowest and
+ * the widest of the block's widths, and committed at the nearest of them, one
+ * at a side sized to its column's whole width moving to its centre
+ * (`attributesAtWidth`).
  */
 export function sizedBlockView({
   node,
   editor,
   getPos,
   className,
-  layouts,
-  sizedLayouts,
-  widths,
   element,
   contentElement,
   redraw
@@ -57,6 +47,7 @@ export function sizedBlockView({
   dom: HTMLElement;
   destroy: () => void;
 } {
+  const { layouts, sizedLayouts, widths } = placementOf(node.type)!;
   let drawn = node;
 
   // Its classes are added and taken off one by one: ProseMirror draws the

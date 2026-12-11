@@ -12,7 +12,12 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
-import { attributesAtWidth, shareOf, widthAtLayout } from './layouts.js';
+import {
+  attributesAtWidth,
+  placementInSchema,
+  shareOf,
+  widthAtLayout
+} from './layouts.js';
 import { sizedBlockView } from './sized-block.js';
 
 /**
@@ -136,6 +141,16 @@ export const Figure = Node.create<FigureOptions>({
     return { widths: [25, 33, 50, 66, 75, 100], host: null };
   },
 
+  placement() {
+    return {
+      layouts: LAYOUTS,
+      sizedLayouts: SIZED,
+      widths: this.options.widths
+    };
+  },
+
+  extendNodeSchema: placementInSchema,
+
   addExtensions() {
     return [FigureImage.configure({ host: this.options.host }), Figcaption];
   },
@@ -209,9 +224,6 @@ export const Figure = Node.create<FigureOptions>({
         editor,
         getPos,
         className: 'tiptap-figure',
-        layouts: LAYOUTS,
-        sizedLayouts: SIZED,
-        widths: this.options.widths,
         element,
         contentElement: element
       });
