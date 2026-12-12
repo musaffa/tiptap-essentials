@@ -7,7 +7,18 @@ import {
   type FigureLayout
 } from '../src/layouts.js';
 import type { MediaAttributes } from '../src/media-card.js';
-import { leftVideo, video, youtubeShort } from '../src/samples.js';
+import {
+  facebookPost,
+  facebookVideo,
+  instagramPost,
+  instagramReel,
+  leftVideo,
+  tiktokPhotoPost,
+  tiktokVideo,
+  video,
+  xPost,
+  youtubeShort
+} from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { edit } from './support/edit.js';
 import { nodeAttributes, selectNode } from './support/nodes.js';
@@ -19,6 +30,66 @@ const TALK: MediaAttributes = {
   href: 'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=90',
   title: 'A talk'
 };
+
+// Each other site's sample, as the card it is put in as.
+const POSTS: [string, MediaAttributes][] = [
+  [
+    facebookVideo,
+    {
+      kind: 'facebook-video',
+      href: 'https://www.facebook.com/facebook/videos/10153231379946729/',
+      title: 'A video'
+    }
+  ],
+  [
+    facebookPost,
+    {
+      kind: 'facebook-post',
+      href: 'https://www.facebook.com/shinytoyguns/posts/207301635950596/',
+      title: 'A post'
+    }
+  ],
+  [
+    instagramReel,
+    {
+      kind: 'instagram',
+      href: 'https://www.instagram.com/reel/CNQceozHg0X/',
+      title: 'A reel'
+    }
+  ],
+  [
+    instagramPost,
+    {
+      kind: 'instagram',
+      href: 'https://www.instagram.com/p/rIHkdktRZU/',
+      title: 'A photo'
+    }
+  ],
+  [
+    tiktokVideo,
+    {
+      kind: 'tiktok',
+      href: 'https://www.tiktok.com/@scout2015/video/6718335390845095173',
+      title: 'A clip'
+    }
+  ],
+  [
+    tiktokPhotoPost,
+    {
+      kind: 'tiktok',
+      href: 'https://www.tiktok.com/@mudfightband/photo/7380768015870151969',
+      title: 'Photos'
+    }
+  ],
+  [
+    xPost,
+    {
+      kind: 'x-post',
+      href: 'https://x.com/jack/status/20',
+      title: 'A first post'
+    }
+  ]
+];
 
 const selectCard = (editor: Editor) => selectNode(editor, 'mediaCard');
 const cardAttributes = (editor: Editor) => nodeAttributes(editor, 'mediaCard');
@@ -38,9 +109,77 @@ function inFirstLine(editor: Editor) {
 
 describe('media card', () => {
   test('reads each sample back and writes it out as it came', () => {
-    for (const sample of [video, leftVideo, youtubeShort]) {
+    for (const sample of [
+      video,
+      leftVideo,
+      youtubeShort,
+      ...POSTS.map(([sample]) => sample)
+    ]) {
       expect(edit(sample).getHTML()).toBe(sample);
     }
+  });
+
+  test("reads another site's card whose link is not of its kind as a plain link", () => {
+    for (const [sample, hrefs] of [
+      [
+        facebookVideo,
+        [
+          'https://www.facebook.com/share/v/zqyX2WuyPWdTxfa7/',
+          'https://fb.watch/abc123/',
+          'https://m.facebook.com/facebook/videos/10153231379946729/',
+          'https://www.facebook.com.evil.example/facebook/videos/10153231379946729/',
+          'https://www.facebook.com/shinytoyguns/posts/207301635950596/'
+        ]
+      ],
+      [
+        facebookPost,
+        [
+          'https://www.facebook.com/share/p/1AbCdEfGh/',
+          'https://www.facebook.com/shinytoyguns/posts/207301635950596/?ref=embed_post'
+        ]
+      ],
+      [
+        instagramPost,
+        [
+          'https://www.instagram.com/p/rIHkdktRZU/?igsh=abc',
+          'https://www.instagram.com/jack/p/rIHkdktRZU/',
+          'https://x.com/jack/status/20'
+        ]
+      ],
+      [
+        tiktokVideo,
+        [
+          'https://vm.tiktok.com/ZMabc123/',
+          'https://www.tiktok.com/@scout2015/video/6718335390845095173?lang=en',
+          'https://www.tiktok.com.evil.example/@scout2015/video/6718335390845095173'
+        ]
+      ],
+      [
+        xPost,
+        [
+          'https://twitter.com/jack/status/20',
+          'https://x.com/jack',
+          'https://x.com/jack/status/20?s=20',
+          'http://x.com/jack/status/20'
+        ]
+      ]
+    ] as const) {
+      for (const href of hrefs) {
+        const editor = edit(sample.replace(/href="[^"]*"/, `href="${href}"`));
+
+        expect(cardAttributes(editor)).toBeNull();
+      }
+    }
+  });
+
+  test('titles a card with no words by what it holds', () => {
+    const titleOf = (sample: string) =>
+      cardAttributes(edit(sample.replace(/>[^<]*<\/a>$/, '></a>')))?.['title'];
+
+    expect(titleOf(instagramReel)).toBe('Instagram reel');
+    expect(titleOf(instagramPost)).toBe('Instagram post');
+    expect(titleOf(tiktokPhotoPost)).toBe('TikTok photo post');
+    expect(titleOf(xPost)).toBe('X post');
   });
 
   test('reads a card whose link is not of its kind as a plain link', () => {
@@ -128,6 +267,37 @@ describe('media card', () => {
     expect(editor.getHTML()).toContain('>A talk</a>');
   });
 
+  test("leaves out every other site's pasted frames and embed code, and tells how many by site", () => {
+    const refused: unknown[] = [];
+    const editor = edit(
+      '<p>a</p>',
+      TiptapEssentials.configure({
+        mediaCard: { onMediaRefused: (counts) => refused.push(counts) }
+      })
+    );
+    const pasted = (window as { pasted?: boolean }).pasted;
+
+    editor.view.pasteHTML(
+      '<iframe src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Ffacebook%2Fvideos%2F10153231379946729%2F" title="A video"></iframe>' +
+        '<div class="fb-post" data-href="https://www.facebook.com/shinytoyguns/posts/207301635950596/">' +
+        '<blockquote cite="https://www.facebook.com/shinytoyguns/posts/207301635950596/" class="fb-xfbml-parse-ignore"><p>Facebook words</p></blockquote></div>' +
+        '<blockquote class="instagram-media" data-instgrm-permalink="https://www.instagram.com/p/rIHkdktRZU/">' +
+        '<a href="https://www.instagram.com/p/rIHkdktRZU/">Instagram words</a></blockquote>' +
+        '<iframe class="instagram-media" src="https://www.instagram.com/p/rIHkdktRZU/embed/captioned/"></iframe>' +
+        '<blockquote class="tiktok-embed" cite="https://www.tiktok.com/@scout2015/video/6718335390845095173" data-video-id="6718335390845095173">' +
+        '<section><a href="https://www.tiktok.com/@scout2015">TikTok words</a></section></blockquote>' +
+        '<iframe src="https://www.tiktok.com/player/v1/6718335390845095173"></iframe>' +
+        '<blockquote class="twitter-tweet"><p>X words<img src="x" onerror="window.pasted = true"></p>' +
+        '&mdash; jack (@jack) <a href="https://twitter.com/jack/status/20">March 21, 2006</a></blockquote>' +
+        '<iframe src="https://platform.twitter.com/embed/Tweet.html?id=20"></iframe>'
+    );
+
+    expect(refused).toEqual([{ facebook: 2, instagram: 2, tiktok: 2, x: 2 }]);
+    expect(editor.getText()).not.toMatch(/words/);
+    expect(editor.getHTML()).not.toMatch(/<iframe|<blockquote/);
+    expect((window as { pasted?: boolean }).pasted).toBe(pasted);
+  });
+
   test("puts a card in at the cursor, splitting the text there, at the column's whole width", () => {
     const editor = edit('<p>Before after</p>');
     editor.commands.setTextSelection(8);
@@ -152,11 +322,27 @@ describe('media card', () => {
     expect(inserted('wide', 50)).toMatchObject({ layout: 'wide', width: null });
   });
 
+  test("puts a card in of each other site's kind", () => {
+    for (const [sample, card] of POSTS) {
+      const editor = edit('<p></p>');
+
+      expect(editor.commands.insertMediaCard(card)).toBe(true);
+      expect(editor.getHTML()).toContain(sample);
+    }
+  });
+
   test('puts no card in of a link not of its kind, or with no title', () => {
     for (const card of [
       { ...TALK, href: 'https://evil.example/watch?v=M7lc1UVf-VE' },
       { ...TALK, href: 'https://youtu.be/M7lc1UVf-VE' },
-      { ...TALK, title: '  ' }
+      { ...TALK, title: '  ' },
+      { ...TALK, href: 'https://x.com/jack/status/20' },
+      { kind: 'x-post', href: TALK.href, title: 'A talk' } as const,
+      {
+        kind: 'instagram',
+        href: 'https://www.instagram.com/reel/CNQceozHg0X/?igsh=abc',
+        title: 'A reel'
+      } as const
     ]) {
       const editor = edit('<p>Text</p>');
 
@@ -174,6 +360,15 @@ describe('media card', () => {
 
       expect(editor.commands.setMediaCard(TALK)).toBe(true);
       expect(editor.getHTML()).toBe(`${video}<p></p>`);
+    }
+
+    for (const [sample, card] of POSTS) {
+      const editor = inFirstLine(
+        edit(`<p><a href="${card.href}">${card.href}</a></p>`)
+      );
+
+      expect(editor.commands.setMediaCard(card)).toBe(true);
+      expect(editor.getHTML()).toBe(`${sample}<p></p>`);
     }
 
     const sharing = inFirstLine(
@@ -263,15 +458,59 @@ describe('media card', () => {
     expect(isUpright(short!)).toBe(true);
   });
 
+  test("draws another site's card as its placeholder: what it holds above its title, an upright video's box upright", () => {
+    const view = edit(POSTS.map(([sample]) => sample).join('')).view.dom;
+    const drawn = [
+      ...view.querySelectorAll<HTMLElement>('a.tiptap-media-card')
+    ].map((card) => ({
+      kind: card.querySelector('.tiptap-media-card-kind')?.textContent,
+      title: card.querySelector('.tiptap-media-card-title')?.textContent,
+      upright: card
+        .closest('[data-resize-container]')!
+        .classList.contains('tiptap-media-card-upright')
+    }));
+
+    expect(view.querySelector('img, iframe')).toBeNull();
+    expect(drawn).toEqual([
+      { kind: 'Facebook video', title: 'A video', upright: false },
+      { kind: 'Facebook post', title: 'A post', upright: false },
+      { kind: 'Instagram reel', title: 'A reel', upright: false },
+      { kind: 'Instagram post', title: 'A photo', upright: false },
+      { kind: 'TikTok video', title: 'A clip', upright: true },
+      { kind: 'TikTok photo post', title: 'Photos', upright: true },
+      { kind: 'X post', title: 'A first post', upright: false }
+    ]);
+    expect(view.textContent).not.toMatch(/Press/);
+  });
+
+  test("stands a Facebook reel's box upright", () => {
+    const view = edit(
+      facebookVideo.replace(
+        /href="[^"]*"/,
+        'href="https://www.facebook.com/reel/747243943617686/"'
+      )
+    ).view.dom;
+
+    expect(
+      view
+        .querySelector('[data-resize-container]')!
+        .classList.contains('tiptap-media-card-upright')
+    ).toBe(true);
+  });
+
   test('draws a title holding markup as its text', () => {
     const editor = edit('<p>Text</p>');
 
     editor.commands.insertMediaCard({ ...TALK, title: ATTACK });
+    editor.commands.insertMediaCard({ ...POSTS[6]![1], title: ATTACK });
 
     expect(editor.view.dom.querySelectorAll('img')).toHaveLength(1);
     expect(editor.view.dom.querySelector('img')?.getAttribute('alt')).toBe(
       ATTACK
     );
+    expect(
+      editor.view.dom.querySelector('.tiptap-media-card-title')?.textContent
+    ).toBe(ATTACK);
   });
 
   test('stands out of the tab order, and follows nothing on a click', () => {

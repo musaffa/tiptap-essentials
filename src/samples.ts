@@ -203,6 +203,36 @@ export const youtubeShort =
   '<a class="tiptap-media-card tiptap-media-card-youtube tiptap-align-center" ' +
   'href="https://www.youtube.com/shorts/YugawDL8G4M">A Short</a>';
 
+// A video or a post of each other site's, each kept as the one link its kind
+// keeps of it.
+export const facebookVideo =
+  '<a class="tiptap-media-card tiptap-media-card-facebook-video tiptap-align-center" ' +
+  'href="https://www.facebook.com/facebook/videos/10153231379946729/">A video</a>';
+
+export const facebookPost =
+  '<a class="tiptap-media-card tiptap-media-card-facebook-post tiptap-align-center" ' +
+  'href="https://www.facebook.com/shinytoyguns/posts/207301635950596/">A post</a>';
+
+export const instagramReel =
+  '<a class="tiptap-media-card tiptap-media-card-instagram tiptap-align-center" ' +
+  'href="https://www.instagram.com/reel/CNQceozHg0X/">A reel</a>';
+
+export const instagramPost =
+  '<a class="tiptap-media-card tiptap-media-card-instagram tiptap-align-center" ' +
+  'href="https://www.instagram.com/p/rIHkdktRZU/">A photo</a>';
+
+export const tiktokVideo =
+  '<a class="tiptap-media-card tiptap-media-card-tiktok tiptap-align-center" ' +
+  'href="https://www.tiktok.com/@scout2015/video/6718335390845095173">A clip</a>';
+
+export const tiktokPhotoPost =
+  '<a class="tiptap-media-card tiptap-media-card-tiktok tiptap-align-center" ' +
+  'href="https://www.tiktok.com/@mudfightband/photo/7380768015870151969">Photos</a>';
+
+export const xPost =
+  '<a class="tiptap-media-card tiptap-media-card-x-post tiptap-align-center" ' +
+  'href="https://x.com/jack/status/20">A first post</a>';
+
 export const size =
   '<p><span style="font-size: var(--lg-font-size);">Large</span> text</p>';
 

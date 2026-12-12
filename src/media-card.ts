@@ -20,6 +20,7 @@ import {
 } from './layouts.js';
 import { linkAloneAt } from './link-alone.js';
 import {
+  kindNameOf,
   mediaHrefOf,
   mediaLinkOf,
   type MediaKind,
@@ -28,14 +29,14 @@ import {
 import { sizedBlockView } from './sized-block.js';
 
 /** A site whose videos or posts a card holds. */
-export type MediaSite = 'youtube';
+export type MediaSite = 'youtube' | 'facebook' | 'instagram' | 'tiktok' | 'x';
 
 /** What a card is made of. */
 export interface MediaAttributes {
   kind: MediaKind;
   /** Its link, in the one form a card of its kind keeps. */
   href: string;
-  /** Its words, which name its video. */
+  /** Its words, which name its video or post. */
   title: string;
 }
 
@@ -56,8 +57,9 @@ export interface MediaCardOptions {
   initialWidth: number;
 
   /**
-   * Told how many of each site's videos a paste left out: a frame copied from
-   * another page with no title, which a card is named by.
+   * Told how many of each site's videos or posts a paste left out: a YouTube
+   * frame copied from another page with no title, which a card is named by,
+   * and every other site's frame or embed code, which holds none.
    */
   onMediaRefused:
     ((refused: Partial<Record<MediaSite, number>>) => void) | null;
@@ -96,11 +98,14 @@ declare module '@tiptap/core' {
   }
 }
 
-const KINDS: readonly MediaKind[] = ['youtube'];
-
-// What a card read from a frame without a title is named, keeping the video
-// in a body under a name that says what it is.
-const UNTITLED: Record<MediaKind, string> = { youtube: 'YouTube video' };
+const KINDS: readonly MediaKind[] = [
+  'youtube',
+  'facebook-video',
+  'facebook-post',
+  'instagram',
+  'tiktok',
+  'x-post'
+];
 
 // A YouTube player as a page embeds one, which a body Tiptap's YouTube video
 // or 1.x wrote holds: read as the card of its video, from where it starts.
@@ -112,17 +117,48 @@ const YOUTUBE_PLAYER =
 const YOUTUBE_FRAME =
   /(?:[?&]v=|\/embed\/|youtu\.be\/|\/shorts\/|\/live\/)([\w-]{11})/;
 
+// Every other site's frames, as its own embed code or script draws them,
+// which a paste leaves out: no card is read from one, and its link goes in
+// through the app, which asks for its title.
+const SITE_FRAMES: [RegExp, MediaSite][] = [
+  [
+    /^(?:https?:)?\/\/(?:[\w-]+\.)?facebook\.com\/(?:v[\d.]+\/)?plugins\/(?:video|post)\.php/,
+    'facebook'
+  ],
+  [
+    /^(?:https?:)?\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(?:p|reel|tv)\/[\w-]+\/embed/,
+    'instagram'
+  ],
+  [
+    /^(?:https?:)?\/\/(?:www\.)?tiktok\.com\/(?:player\/v1|embed\/v2)\//,
+    'tiktok'
+  ],
+  [/^(?:https?:)?\/\/platform\.(?:twitter|x)\.com\/embed\/Tweet\.html/, 'x']
+];
+
+// The markup each site's embed code holds before its script turns it into a
+// frame: a quote of the post, its words and its link.
+const SITE_EMBED_CODES: [string, MediaSite][] = [
+  ['div.fb-post, div.fb-video', 'facebook'],
+  ['blockquote.instagram-media', 'instagram'],
+  ['blockquote.tiktok-embed', 'tiktok'],
+  ['blockquote.twitter-tweet', 'x']
+];
+
 /**
- * A card for a video on another site, YouTube's: one link, to the video,
- * whose text is its title. A page draws it as the video's thumbnail, loading
- * the site's player only once it is pressed, and the editor draws it as the
- * thumbnail alone; no body holds the player. It stands at the body's level
+ * A card for a video or a post on another site — YouTube, Facebook,
+ * Instagram, TikTok or X: one link, to the video or post, whose text is its
+ * title. A page draws a YouTube video as its thumbnail, and any other as a
+ * placeholder of the site's mark, what it holds and its title, loading the
+ * site's player or frame only once it is pressed; the editor draws the same,
+ * and no body holds the player or the frame. It stands at the body's level
  * alone, in the `topLevel` group the document names, and takes a figure's
  * layouts and widths, as classes and `--tiptap-width: 50%`.
  *
- * Its kind is a class, `tiptap-media-card-youtube`, and its link is in the
- * one form a card of that kind keeps (media-links): a card whose link is not
- * of its kind is read, and pasted, as a plain link.
+ * Its kind is a class, `tiptap-media-card-youtube` or
+ * `tiptap-media-card-instagram`, and its link is in the one form a card of
+ * that kind keeps (media-links): a card whose link is not of its kind is read,
+ * and pasted, as a plain link.
  */
 export const MediaCard = Node.create<MediaCardOptions>({
   name: 'mediaCard',
@@ -216,11 +252,14 @@ export const MediaCard = Node.create<MediaCardOptions>({
     ] satisfies DOMOutputSpec;
   },
 
-  // The card as its video's thumbnail, named by its title, inside a box its
-  // layout, its width and its handles are drawn on: out of the editor's tab
-  // order, which would otherwise reach its link before the menu beside the
-  // text, and opening nothing on a click, which would open the video over
-  // the editor. A Short's box stands upright, as the page draws its card.
+  // The card as a page draws it, a YouTube video's thumbnail named by its
+  // title or another site's placeholder, inside a box its layout, its width
+  // and its handles are drawn on: out of the editor's tab order, which would
+  // otherwise reach its link before the menu beside the text, and opening
+  // nothing on a click, which would open the video over the editor. A
+  // placeholder there loads nothing on a press, which selects the card, and
+  // says nothing of loading. An upright video's box stands upright, as the
+  // page draws its card.
   addNodeView() {
     return ({ node, editor, getPos }) => {
       const element = document.createElement('div');
@@ -237,11 +276,21 @@ export const MediaCard = Node.create<MediaCardOptions>({
         card.addEventListener('click', (event) => event.preventDefault());
         card.addEventListener('dragstart', (event) => event.preventDefault());
 
-        const thumbnail = card.appendChild(document.createElement('img'));
-        if (link) {
-          thumbnail.setAttribute('src', thumbnailOf(link));
+        if (kind === 'youtube') {
+          const thumbnail = card.appendChild(document.createElement('img'));
+          if (link?.kind === kind) {
+            thumbnail.setAttribute('src', thumbnailOf(link));
+          }
+          thumbnail.setAttribute('alt', title);
+        } else {
+          const held = card.appendChild(document.createElement('span'));
+          held.className = 'tiptap-media-card-kind';
+          held.textContent = link?.kind === kind ? kindNameOf(link) : '';
+
+          const named = card.appendChild(document.createElement('span'));
+          named.className = 'tiptap-media-card-title';
+          named.textContent = title;
         }
-        thumbnail.setAttribute('alt', title);
 
         element.replaceChildren(card);
       };
@@ -406,7 +455,8 @@ export const MediaCard = Node.create<MediaCardOptions>({
     const { onMediaRefused } = this.options;
 
     // A pasted frame of a YouTube video with no title is left out, which no
-    // card could be named by; and a card whose link is not of its kind is
+    // card could be named by, and so is every other site's frame or embed
+    // code, which holds no title; and a card whose link is not of its kind is
     // pasted as the plain link of its words, its classes, its layout among
     // them, and its width gone, which the link would otherwise keep. The
     // pasted HTML is read into a document of its own, in which a pasted image
@@ -416,35 +466,57 @@ export const MediaCard = Node.create<MediaCardOptions>({
         key: new PluginKey('mediaCardPaste'),
         props: {
           transformPastedHTML(html) {
-            if (!/<iframe|tiptap-media-card/i.test(html)) {
+            if (
+              !/<iframe|<blockquote|fb-post|fb-video|tiptap-media-card/i.test(
+                html
+              )
+            ) {
               return html;
             }
 
             const pasted = new DOMParser().parseFromString(html, 'text/html');
-            const untitled = Array.from(
-              pasted.querySelectorAll('iframe[src]')
-            ).filter(
-              (frame) =>
-                YOUTUBE_FRAME.test(frame.getAttribute('src') ?? '') &&
+            const left: Partial<Record<MediaSite, number>> = {};
+            const leaveOut = (element: Element, site: MediaSite) => {
+              element.remove();
+              left[site] = (left[site] ?? 0) + 1;
+            };
+
+            for (const [selector, site] of SITE_EMBED_CODES) {
+              for (const code of pasted.querySelectorAll(selector)) {
+                leaveOut(code, site);
+              }
+            }
+            for (const frame of pasted.querySelectorAll('iframe[src]')) {
+              const src = frame.getAttribute('src') ?? '';
+              const site = SITE_FRAMES.find(([form]) => form.test(src))?.[1];
+
+              if (site) {
+                leaveOut(frame, site);
+              } else if (
+                YOUTUBE_FRAME.test(src) &&
                 !frame.getAttribute('title')?.trim()
-            );
+              ) {
+                leaveOut(
+                  frame.closest('[data-youtube-video]') ?? frame,
+                  'youtube'
+                );
+              }
+            }
+
             const refused = Array.from(
               pasted.querySelectorAll<HTMLElement>('a.tiptap-media-card')
             ).filter((card) => !linkOfCard(card));
 
-            if (untitled.length === 0 && refused.length === 0) {
+            if (Object.keys(left).length === 0 && refused.length === 0) {
               return html;
             }
 
-            for (const frame of untitled) {
-              (frame.closest('[data-youtube-video]') ?? frame).remove();
-            }
             for (const card of refused) {
               card.removeAttribute('class');
               card.removeAttribute('style');
             }
-            if (untitled.length > 0) {
-              onMediaRefused?.({ youtube: untitled.length });
+            if (Object.keys(left).length > 0) {
+              onMediaRefused?.(left);
             }
 
             return pasted.body.innerHTML;
@@ -469,20 +541,25 @@ function readCard(element: HTMLElement, widths: number[]): ReadCard | null {
       YOUTUBE_PLAYER.exec(element.getAttribute('src') ?? '') ?? [];
     const start = new URLSearchParams(query).get('start') ?? '';
 
-    return id
-      ? {
-          kind: 'youtube',
-          href: mediaHrefOf({
-            kind: 'youtube',
-            id,
-            start: /^\d+$/.test(start) ? Number(start) : 0,
-            upright: false
-          }),
-          title: element.getAttribute('title')?.trim() || UNTITLED.youtube,
-          layout: 'center',
-          width: null
-        }
-      : null;
+    if (!id) {
+      return null;
+    }
+
+    const video: MediaLink = {
+      kind: 'youtube',
+      id,
+      isVideo: true,
+      start: /^\d+$/.test(start) ? Number(start) : 0,
+      upright: false
+    };
+
+    return {
+      kind: 'youtube',
+      href: mediaHrefOf(video),
+      title: element.getAttribute('title')?.trim() || kindNameOf(video),
+      layout: 'center',
+      width: null
+    };
   }
 
   const link = linkOfCard(element);
@@ -495,8 +572,8 @@ function readCard(element: HTMLElement, widths: number[]): ReadCard | null {
 
   return {
     kind: link.kind,
-    href: mediaHrefOf(link),
-    title: element.textContent?.trim() || UNTITLED[link.kind],
+    href: element.getAttribute('href') ?? '',
+    title: element.textContent?.trim() || kindNameOf(link),
     layout,
     width: SIZED_FIGURE_LAYOUTS.includes(layout)
       ? shareOf(element, widths)

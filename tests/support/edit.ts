@@ -25,7 +25,7 @@ export function edit(
       colors: ['var(--tiptap-highlight-yellow)'],
       defaultColor: 'var(--tiptap-highlight-yellow)'
     },
-    blockSpacing: { space: 'var(--space-40)' },
+    blockSpacing: { space: 'var(--tiptap-block-spacing)' },
     image: { host: 'https://static.example' }
   })
 ) {
