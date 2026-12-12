@@ -188,9 +188,20 @@ export const styledTable =
   '<tr style="--tiptap-row-height: 2.5em;"><td style="background-color: var(--tiptap-highlight-yellow);"><p>Chattogram</p></td><td><p>12</p></td></tr>' +
   '</tbody></table></div>';
 
+// A YouTube video's card as it goes in, at its column's whole width, which
+// writes none, the video starting a minute and a half in.
 export const video =
-  '<div data-youtube-video=""><iframe width="640" height="480" allowfullscreen="true" ' +
-  'src="https://www.youtube.com/embed/M7lc1UVf-VE?start=90&amp;rel=1" title="A talk"></iframe></div>';
+  '<a class="tiptap-media-card tiptap-media-card-youtube tiptap-align-center" ' +
+  'href="https://www.youtube.com/watch?v=M7lc1UVf-VE&amp;t=90">A talk</a>';
+
+export const leftVideo =
+  '<a class="tiptap-media-card tiptap-media-card-youtube tiptap-align-left" ' +
+  'href="https://www.youtube.com/watch?v=M7lc1UVf-VE" style="--tiptap-width: 50%;">A talk</a>';
+
+// A YouTube Short, kept as its own link, which stands upright.
+export const youtubeShort =
+  '<a class="tiptap-media-card tiptap-media-card-youtube tiptap-align-center" ' +
+  'href="https://www.youtube.com/shorts/YugawDL8G4M">A Short</a>';
 
 export const size =
   '<p><span style="font-size: var(--lg-font-size);">Large</span> text</p>';

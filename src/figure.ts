@@ -14,55 +14,15 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Image, isFromHost, type ImageAttributes } from './image.js';
 import {
   attributesAtWidth,
+  FIGURE_LAYOUTS,
+  figureLayoutOf,
   placementInSchema,
   shareOf,
-  widthAtLayout
+  SIZED_FIGURE_LAYOUTS,
+  widthAtLayout,
+  type FigureLayout
 } from './layouts.js';
 import { sizedBlockView } from './sized-block.js';
-
-/**
- * Where a figure stands: in its column, at its centre or floated to one side
- * with the text wrapping it; floated to one side and reaching past the column,
- * outset as far as the page's picture and wide as far as the page; or reaching
- * past the column at both ends, outset, wide to the page's width and full to
- * the window's.
- */
-export type FigureLayout =
-  | 'center'
-  | 'left'
-  | 'right'
-  | 'outset-left'
-  | 'outset-right'
-  | 'wide-left'
-  | 'wide-right'
-  | 'outset'
-  | 'wide'
-  | 'full';
-
-const LAYOUTS: readonly FigureLayout[] = [
-  'center',
-  'left',
-  'right',
-  'outset-left',
-  'outset-right',
-  'wide-left',
-  'wide-right',
-  'outset',
-  'wide',
-  'full'
-];
-
-// The layouts a figure is sized in, by a share of its column: outset, wide
-// and full are as wide as what they reach.
-const SIZED: readonly FigureLayout[] = [
-  'center',
-  'left',
-  'right',
-  'outset-left',
-  'outset-right',
-  'wide-left',
-  'wide-right'
-];
 
 export interface FigureOptions {
   /**
@@ -143,8 +103,8 @@ export const Figure = Node.create<FigureOptions>({
 
   placement() {
     return {
-      layouts: LAYOUTS,
-      sizedLayouts: SIZED,
+      layouts: FIGURE_LAYOUTS,
+      sizedLayouts: SIZED_FIGURE_LAYOUTS,
       widths: this.options.widths
     };
   },
@@ -159,7 +119,7 @@ export const Figure = Node.create<FigureOptions>({
     return {
       layout: {
         default: 'center',
-        parseHTML: (element) => layoutOf(element),
+        parseHTML: (element) => figureLayoutOf(element),
         renderHTML: (attributes) => ({
           class: `tiptap-figure tiptap-align-${attributes['layout']}`
         })
@@ -169,7 +129,7 @@ export const Figure = Node.create<FigureOptions>({
         parseHTML: (element) => widthOf(element, this.options.widths),
         renderHTML: (attributes) =>
           attributes['width'] &&
-          SIZED.includes(attributes['layout'] as FigureLayout)
+          SIZED_FIGURE_LAYOUTS.includes(attributes['layout'] as FigureLayout)
             ? { style: `--tiptap-width: ${attributes['width']}%;` }
             : {}
       }
@@ -334,13 +294,13 @@ export const Figure = Node.create<FigureOptions>({
 
       setFigureLayout: (layout) =>
         change((figure) => {
-          if (!LAYOUTS.includes(layout)) {
+          if (!FIGURE_LAYOUTS.includes(layout)) {
             return null;
           }
 
           return {
             layout,
-            width: SIZED.includes(layout)
+            width: SIZED_FIGURE_LAYOUTS.includes(layout)
               ? widthAtLayout(
                   layout,
                   figure.attrs['width'] as number | null,
@@ -354,7 +314,7 @@ export const Figure = Node.create<FigureOptions>({
         change((figure) => {
           const layout = figure.attrs['layout'] as FigureLayout;
 
-          return SIZED.includes(layout)
+          return SIZED_FIGURE_LAYOUTS.includes(layout)
             ? attributesAtWidth(layout, width, widths)
             : null;
         }),
@@ -657,17 +617,11 @@ export function placeAfter(selection: Selection) {
   return selection.$from.depth > 1 ? selection.$from.after(1) : null;
 }
 
-function layoutOf(element: HTMLElement): FigureLayout {
-  return (
-    LAYOUTS.find((layout) =>
-      element.classList.contains(`tiptap-align-${layout}`)
-    ) ?? 'center'
-  );
-}
-
 // A width as a body writes it, read only in a layout sized by one.
 function widthOf(element: HTMLElement, widths: number[]) {
-  return SIZED.includes(layoutOf(element)) ? shareOf(element, widths) : null;
+  return SIZED_FIGURE_LAYOUTS.includes(figureLayoutOf(element))
+    ? shareOf(element, widths)
+    : null;
 }
 
 // A credit as a figure or a gallery's image holds it: each run of spaces and

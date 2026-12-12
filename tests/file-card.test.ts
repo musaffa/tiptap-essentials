@@ -10,6 +10,7 @@ import {
   plainFileCard,
   powerpointFileCard,
   table,
+  video,
   wordFileCard
 } from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
@@ -168,14 +169,12 @@ describe('file card', () => {
   });
 
   test("puts a card in after a video or a table's cells selected, never in their place", () => {
-    const video = edit(
-      '<div data-youtube-video><iframe src="https://www.youtube.com/embed/M7lc1UVf-VE" title="A talk"></iframe></div><p>End</p>'
-    );
-    selectNode(video, 'youtube');
+    const withVideo = edit(`${video}<p>End</p>`);
+    selectNode(withVideo, 'mediaCard');
 
-    video.commands.insertFileCard(FILE);
+    withVideo.commands.insertFileCard(FILE);
 
-    expect(kinds(video)).toEqual(['youtube', 'fileCard', 'paragraph']);
+    expect(kinds(withVideo)).toEqual(['mediaCard', 'fileCard', 'paragraph']);
 
     const cells = edit(`${table}<p>End</p>`);
     const cellPositions: number[] = [];

@@ -21,6 +21,7 @@ import {
   widthAtLayout,
   type CardLayout
 } from './layouts.js';
+import { linkAloneAt, soleLinkIn } from './link-alone.js';
 import { sizedBlockView } from './sized-block.js';
 import {
   isFromHost,
@@ -323,8 +324,11 @@ export const LinkCard = Node.create<LinkCardOptions>({
         ({ tr, dispatch }) => {
           const link = linkAloneAt(tr.selection);
 
+          // A card is made only of a link whose text is its own URL, as a
+          // pasted one is, never of one wrapping words.
           if (
             !link ||
+            link.node.textContent !== link.href ||
             !this.options.isSitePage(link.href) ||
             !samePath(link.href, page.href)
           ) {
@@ -514,7 +518,11 @@ export const LinkCard = Node.create<LinkCardOptions>({
 
           const link = linkAloneAt(state.selection);
 
-          if (!link || !isSitePage(link.href)) {
+          if (
+            !link ||
+            link.node.textContent !== link.href ||
+            !isSitePage(link.href)
+          ) {
             return null;
           }
 
@@ -552,7 +560,8 @@ export const LinkCard = Node.create<LinkCardOptions>({
                   page &&
                   now?.id === pasted.id &&
                   line &&
-                  bareLinkIn(line) === pasted.href &&
+                  soleLinkIn(line) === pasted.href &&
+                  line.textContent === pasted.href &&
                   samePath(pasted.href, page.href)
                 ) {
                   tr.replaceWith(
@@ -579,43 +588,6 @@ function linkCardAt(selection: Selection) {
     selection.node.type.name === 'linkCard'
     ? { pos: selection.from, node: selection.node }
     : null;
-}
-
-// The URL of the link a line holds alone, its text its own URL, as a pasted
-// one is: the one link a card can be made of. None for a line of anything
-// else, a link wrapping words among them.
-function bareLinkIn(line: ProseMirrorNode) {
-  if (line.type.name !== 'paragraph' || line.childCount === 0) {
-    return null;
-  }
-
-  const hrefs = new Set<unknown>();
-  line.forEach((child) => {
-    hrefs.add(
-      child.marks.find((mark) => mark.type.name === 'link')?.attrs['href'] ??
-        null
-    );
-  });
-
-  const [href] = hrefs;
-  return hrefs.size === 1 && typeof href === 'string' && line.textContent === href
-    ? href
-    : null;
-}
-
-// The line holding the cursor at the body's level, where it holds a link
-// alone, its text its own URL.
-function linkAloneAt(selection: Selection) {
-  const { $from, empty } = selection;
-
-  if (!empty || $from.depth !== 1) {
-    return null;
-  }
-
-  const line = $from.parent;
-  const href = bareLinkIn(line);
-
-  return href === null ? null : { pos: $from.before(1), node: line, href };
 }
 
 // The path a URL names, read as a browser reads it whatever its origin: none

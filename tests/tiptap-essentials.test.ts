@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { divider, notes } from '../src/samples.js';
+import { divider, notes, video } from '../src/samples.js';
 import { TiptapEssentials } from '../src/tiptap-essentials.js';
 import { edit } from './support/edit.js';
 
@@ -13,7 +13,7 @@ describe('TiptapEssentials', () => {
 
     expect(names({})).toEqual(
       expect.arrayContaining([
-        'youtube',
+        'mediaCard',
         'table',
         'fontSize',
         'highlight',
@@ -21,7 +21,7 @@ describe('TiptapEssentials', () => {
         'code'
       ])
     );
-    expect(names({ youtube: false })).not.toContain('youtube');
+    expect(names({ mediaCard: false })).not.toContain('mediaCard');
     expect(names({ highlight: false })).not.toContain('highlight');
     expect(names({ blockSpacing: false })).not.toContain('blockSpacing');
     expect(names({ tableKit: { table: false } })).not.toContain('table');
@@ -43,8 +43,35 @@ describe('TiptapEssentials', () => {
     expect(names({ figure: false, fileCard: false })).toContain('dragToPlace');
     expect(
       names({ figure: false, linkCard: false, fileCard: false })
+    ).toContain('dragToPlace');
+    expect(
+      names({
+        figure: false,
+        linkCard: false,
+        fileCard: false,
+        mediaCard: false
+      })
     ).not.toContain('dragToPlace');
     expect(names({ dragToPlace: false })).not.toContain('dragToPlace');
+  });
+
+  test("puts a media card in at the body's level where figures and the other cards are left out", () => {
+    const editor = edit(
+      '<p>Text</p>',
+      TiptapEssentials.configure({
+        figure: false,
+        linkCard: false,
+        fileCard: false
+      })
+    );
+
+    editor.commands.insertMediaCard({
+      kind: 'youtube',
+      href: 'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=90',
+      title: 'A talk'
+    });
+
+    expect(editor.getHTML()).toBe(`${video}<p>Text</p>`);
   });
 
   test('reads notes back and writes them out as they came', () => {

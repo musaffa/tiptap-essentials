@@ -33,6 +33,7 @@ import { Highlight, type HighlightOptions } from './highlight.js';
 import { Image, type ImageOptions } from './image.js';
 import { LineHeight, type LineHeightOptions } from './line-height.js';
 import { LinkCard, type LinkCardOptions } from './link-card.js';
+import { MediaCard, type MediaCardOptions } from './media-card.js';
 import { OfficePaste } from './office-paste/index.js';
 import { PasteCleanup } from './paste-cleanup/index.js';
 import { PlainSpaces } from './plain-spaces.js';
@@ -42,7 +43,6 @@ import { Superscript } from './superscript.js';
 import { Table, type TableOptions } from './table.js';
 import { TableCell, TableHeader } from './table-cell.js';
 import { TextStyle } from './text-style.js';
-import { Youtube, type YoutubeOptions } from './youtube.js';
 
 type Part<Options> = Partial<Options> | false;
 
@@ -88,6 +88,8 @@ export interface TiptapEssentialsOptions {
    * image's unless given.
    */
   fileCard: Part<FileCardOptions>;
+  /** The media card's options, its `widths` the figure's unless given. */
+  mediaCard: Part<MediaCardOptions>;
   /**
    * Figures, galleries and cards dragged into place, and moved up and down
    * from their menus and the keyboard: taken in only where any of them is.
@@ -100,7 +102,6 @@ export interface TiptapEssentialsOptions {
    * left out, has to end with the list, `footnotes?`, for them to stand.
    */
   footnotes: Record<string, never> | false;
-  youtube: Part<YoutubeOptions>;
   plainSpaces: Record<string, never> | false;
   /** The words an empty body shows. */
   placeholder: Part<PlaceholderOptions>;
@@ -145,9 +146,9 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       gallery: {},
       linkCard: {},
       fileCard: {},
+      mediaCard: {},
       dragToPlace: {},
       footnotes: {},
-      youtube: {},
       plainSpaces: {},
       placeholder: {},
       characterCount: {},
@@ -174,9 +175,9 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       gallery,
       linkCard,
       fileCard,
+      mediaCard,
       dragToPlace,
       footnotes,
-      youtube,
       plainSpaces,
       placeholder,
       characterCount,
@@ -188,7 +189,10 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
     } = this.options;
     const extensions: AnyExtension[] = [];
     const holdsFigures =
-      figure !== false || linkCard !== false || fileCard !== false;
+      figure !== false ||
+      linkCard !== false ||
+      fileCard !== false ||
+      mediaCard !== false;
     const holdsNotes = footnotes !== false;
     // A figure, a card or the notes need a document that holds them, which
     // StarterKit's does not.
@@ -330,16 +334,21 @@ export const TiptapEssentials = Extension.create<TiptapEssentialsOptions>({
       );
     }
 
+    if (mediaCard !== false) {
+      extensions.push(
+        MediaCard.configure({
+          ...(figure !== false && figure.widths && { widths: figure.widths }),
+          ...mediaCard
+        })
+      );
+    }
+
     if (holdsFigures && dragToPlace !== false) {
       extensions.push(DragToPlace);
     }
 
     if (holdsNotes) {
       extensions.push(Footnotes, Footnote, FootnoteReference);
-    }
-
-    if (youtube !== false) {
-      extensions.push(Youtube.configure(youtube));
     }
 
     if (plainSpaces !== false) {

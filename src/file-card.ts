@@ -21,6 +21,7 @@ import {
   widthAtLayout,
   type CardLayout
 } from './layouts.js';
+import { linkAloneAt } from './link-alone.js';
 import { sizedBlockView } from './sized-block.js';
 
 /** The program a file is drawn as by its card's icon. */
@@ -441,40 +442,6 @@ function fileCardAt(selection: Selection) {
     selection.node.type.name === 'fileCard'
     ? { pos: selection.from, node: selection.node }
     : null;
-}
-
-// The URL of the one link a line holds alone, whatever its words: none for a
-// line holding anything beside it.
-function soleLinkIn(line: ProseMirrorNode) {
-  if (line.type.name !== 'paragraph' || line.childCount === 0) {
-    return null;
-  }
-
-  const hrefs = new Set<unknown>();
-  line.forEach((child) => {
-    hrefs.add(
-      child.marks.find((mark) => mark.type.name === 'link')?.attrs['href'] ??
-        null
-    );
-  });
-
-  const [href] = hrefs;
-  return hrefs.size === 1 && typeof href === 'string' ? href : null;
-}
-
-// The line holding the cursor at the body's level, where it holds a link
-// alone.
-function linkAloneAt(selection: Selection) {
-  const { $from, empty } = selection;
-
-  if (!empty || $from.depth !== 1) {
-    return null;
-  }
-
-  const line = $from.parent;
-  const href = soleLinkIn(line);
-
-  return href === null ? null : { pos: $from.before(1), node: line, href };
 }
 
 // A card of a file as it goes in, at the initial layout and width.

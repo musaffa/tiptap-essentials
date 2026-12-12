@@ -65,6 +65,61 @@ export function placementOf(type: NodeType): Placement | null {
 }
 
 /**
+ * Where a figure stands: in its column, at its centre or floated to one side
+ * with the text wrapping it; floated to one side and reaching past the column,
+ * outset as far as the page's picture and wide as far as the page; or reaching
+ * past the column at both ends, outset, wide to the page's width and full to
+ * the window's.
+ */
+export type FigureLayout =
+  | 'center'
+  | 'left'
+  | 'right'
+  | 'outset-left'
+  | 'outset-right'
+  | 'wide-left'
+  | 'wide-right'
+  | 'outset'
+  | 'wide'
+  | 'full';
+
+export const FIGURE_LAYOUTS: readonly FigureLayout[] = [
+  'center',
+  'left',
+  'right',
+  'outset-left',
+  'outset-right',
+  'wide-left',
+  'wide-right',
+  'outset',
+  'wide',
+  'full'
+];
+
+/**
+ * The layouts a figure is sized in, by a share of its column: outset, wide
+ * and full are as wide as what they reach.
+ */
+export const SIZED_FIGURE_LAYOUTS: readonly FigureLayout[] = [
+  'center',
+  'left',
+  'right',
+  'outset-left',
+  'outset-right',
+  'wide-left',
+  'wide-right'
+];
+
+/** A figure's layout, read from its class: at its column's centre without one. */
+export function figureLayoutOf(element: HTMLElement): FigureLayout {
+  return (
+    FIGURE_LAYOUTS.find((layout) =>
+      element.classList.contains(`tiptap-align-${layout}`)
+    ) ?? 'center'
+  );
+}
+
+/**
  * Where a card stands, a link card or a file card: in its column, at its
  * centre or floated to one side with the text wrapping it, or floated to one
  * side and reaching past the column, outset as far as the page's picture and

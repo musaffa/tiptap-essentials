@@ -16,11 +16,7 @@ export type {
   FileKind
 } from './file-card.js';
 export { Figcaption, Figure, FigureImage } from './figure.js';
-export type {
-  FigureAttributes,
-  FigureLayout,
-  FigureOptions
-} from './figure.js';
+export type { FigureAttributes, FigureOptions } from './figure.js';
 export { FontSize } from './font-size.js';
 export { Gallery, GalleryImage, GalleryImages } from './gallery.js';
 export type {
@@ -40,13 +36,21 @@ export type {
 } from './image.js';
 export { LineHeight } from './line-height.js';
 export { LinkCard } from './link-card.js';
-export type { CardLayout } from './layouts.js';
+export type { CardLayout, FigureLayout } from './layouts.js';
 export type {
   LinkCardLabel,
   LinkCardOptions,
   SitePage
 } from './link-card.js';
 export type { LineHeightOptions } from './line-height.js';
+export { linkAloneAt } from './link-alone.js';
+export { MediaCard } from './media-card.js';
+export type {
+  MediaAttributes,
+  MediaCardOptions,
+  MediaSite
+} from './media-card.js';
+export type { MediaKind, MediaLink } from './media-links.js';
 export { OfficePaste } from './office-paste/index.js';
 export { PasteCleanup } from './paste-cleanup/index.js';
 export { PlainSpaces } from './plain-spaces.js';
@@ -62,5 +66,3 @@ export {
   type LineReach
 } from './table-sizing.js';
 export { TextStyle } from './text-style.js';
-export { Youtube } from './youtube.js';
-export type { YoutubeOptions } from './youtube.js';
