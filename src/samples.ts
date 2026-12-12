@@ -214,8 +214,8 @@ export const highlight =
   'style="background-color: var(--tiptap-highlight-yellow); color: inherit;">Marked</mark> text</p>';
 
 export const spacing =
-  '<p style="line-height: var(--tiptap-line-height-150); margin-top: var(--space-40); ' +
-  'margin-bottom: var(--space-40);">Spaced</p>';
+  '<p style="line-height: var(--tiptap-line-height-150); margin-top: var(--tiptap-block-spacing); ' +
+  'margin-bottom: var(--tiptap-block-spacing);">Spaced</p>';
 
 export const subscript = '<p>H<sub>2</sub>O</p>';
 

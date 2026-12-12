@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { spacing } from '../src/samples.js';
 import { edit } from './support/edit.js';
 
-const SPACE = 'var(--space-40)';
+const SPACE = 'var(--tiptap-block-spacing)';
 
 describe('block spacing', () => {
   test('reads space before and after back and writes it out as it came', () => {

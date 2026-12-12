@@ -6,7 +6,7 @@ export interface BlockSpacingOptions {
 
   /**
    * The margin space before or after a block takes, as a body writes it:
-   * `var(--space-40)`. No space is read or set where null.
+   * `var(--tiptap-block-spacing)`. No space is read or set where null.
    */
   space: string | null;
 }
